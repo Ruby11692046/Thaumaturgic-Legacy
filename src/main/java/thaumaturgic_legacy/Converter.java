@@ -1932,16 +1932,29 @@ final class Converter {
         }
         String snake = Mappings.snake(entityPart);
         String lower = entityPart.toLowerCase(Locale.ROOT);
+        boolean tc4 = "thaumcraft".equals(modPart);
+        String preferred = modPart == null ? "minecraft"
+                : tc4 ? Mappings.tc4Namespace() : modPart;
+        String secondary = tc4 ? "thaumaturge"
+                : modPart != null && Mappings.tc4Namespace().endsWith("_l1710")
+                        ? modPart + "_l1710" : null;
+        ResourceLocation secondaryMatch = null;
         ResourceLocation fallback = null;
         for (Map.Entry<net.minecraft.resources.ResourceKey<net.minecraft.world.entity.EntityType<?>>, net.minecraft.world.entity.EntityType<?>> e
                 : BuiltInRegistries.ENTITY_TYPE.entrySet()) {
             ResourceLocation id = e.getKey().location();
             if (!id.getPath().equals(snake) && !id.getPath().equals(lower)) continue;
-            if (modPart != null && id.getNamespace().equals(modPart)) return id;
-            if (modPart == null && id.getNamespace().equals("minecraft")) return id;
-            if (fallback == null) fallback = id;
+            if (id.getNamespace().equals(preferred)) return id;
+            if (secondaryMatch == null && id.getNamespace().equals(secondary)) {
+                secondaryMatch = id;
+            }
+            // With TC6 installed the plain "thaumcraft" namespace is TC6's;
+            // never bind a TC4 name to it via the order-dependent fallback.
+            if (fallback == null && !(tc4 && id.getNamespace().equals("thaumcraft"))) {
+                fallback = id;
+            }
         }
-        return fallback;
+        return secondaryMatch != null ? secondaryMatch : fallback;
     }
 
     // ---------------------------------------------------------------- data maps / scans
