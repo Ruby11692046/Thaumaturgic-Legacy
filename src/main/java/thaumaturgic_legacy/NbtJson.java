@@ -6,7 +6,11 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import net.minecraft.nbt.ByteArrayTag;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.IntArrayTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.LongArrayTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.nbt.TagParser;
@@ -23,15 +27,50 @@ final class NbtJson {
 
     /** SNBT compound string -> JSON object (Map), or null when unparseable/empty. */
     static Map<String, Object> snbtToJsonMap(String snbt) {
+        return snbtToJsonMap(snbt, "unknown");
+    }
+
+    /**
+     * As above, with a caller context (item/recipe id) so dropped NBT is never silent:
+     * parse failures and non-compound roots are logged once per context, and array tags
+     * (byte/int/long arrays) are warned about because the custom_data JSON round trip
+     * restores them as ListTag, losing the array type (getByteArray etc. will not match).
+     * The data itself is still carried; only the type fidelity is lost.
+     */
+    static Map<String, Object> snbtToJsonMap(String snbt, String context) {
         if (snbt == null || snbt.isBlank() || snbt.equals("{}")) return null;
         try {
             Tag tag = TagParser.parseTag(snbt);
-            if (!(tag instanceof CompoundTag compound) || compound.isEmpty()) return null;
+            if (!(tag instanceof CompoundTag compound) || compound.isEmpty()) {
+                Mappings.logOnce("nbtDrop:" + context,
+                        "Legacy NBT for {} is not a non-empty compound ({} chars); custom_data dropped",
+                        context, snbt.length());
+                return null;
+            }
+            warnArrayTags(compound, context, "");
             JsonElement json = NbtOps.INSTANCE.convertTo(JsonOps.INSTANCE, compound);
             Object converted = gsonToPlain(json);
             return converted instanceof Map<?, ?> map ? castMap(map) : null;
         } catch (Throwable t) {
+            Mappings.logOnce("nbtParse:" + context,
+                    "Legacy NBT for {} failed to parse ({} chars, {}); custom_data dropped",
+                    context, snbt.length(), t.toString());
             return null;
+        }
+    }
+
+    /** Warns (once per context+path) about array tags whose type JSON cannot preserve. */
+    private static void warnArrayTags(Tag tag, String context, String path) {
+        if (tag instanceof ByteArrayTag || tag instanceof IntArrayTag || tag instanceof LongArrayTag) {
+            Mappings.logOnce("nbtArray:" + context + ":" + path,
+                    "Legacy NBT for {} has array tag at '{}' ({}); custom_data JSON restores it as a list, array type is not preserved",
+                    context, path, tag.getClass().getSimpleName());
+        } else if (tag instanceof CompoundTag compound) {
+            for (String key : compound.getAllKeys()) {
+                warnArrayTags(compound.get(key), context, path.isEmpty() ? key : path + "." + key);
+            }
+        } else if (tag instanceof ListTag list) {
+            for (int i = 0; i < list.size(); i++) warnArrayTags(list.get(i), context, path + "[" + i + "]");
         }
     }
 
@@ -67,6 +106,7 @@ final class NbtJson {
             try {
                 String snbt = String.valueOf(LegacyAccess.invoke(value, "toString"));
                 Tag tag = TagParser.parseTag(snbt);
+                warnArrayTags(tag, "legacyValue", type);
                 return gsonToPlain(NbtOps.INSTANCE.convertTo(JsonOps.INSTANCE, tag));
             } catch (Throwable t) {
                 return String.valueOf(value);

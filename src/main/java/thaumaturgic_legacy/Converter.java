@@ -621,22 +621,29 @@ final class Converter {
         Map<String, Object> json = Json.obj("id", id.toString(), "count", modern.getCount());
         Map<String, Object> components = EssentiaItems.tc4ResultComponents(legacy, id);
         if (components == null) {
-            Map<String, Object> customData = legacyCustomData(legacy);
+            Map<String, Object> customData = legacyCustomData(legacy, id);
             if (customData != null) components = Json.obj("minecraft:custom_data", customData);
         }
         if (components != null) json.put("components", components);
         return json;
     }
 
-    /** Legacy stack NBT as a custom_data JSON object, or null when absent/oversized. */
-    private Map<String, Object> legacyCustomData(ItemStack legacy) {
+    /** Legacy stack NBT as a custom_data JSON object, or null when absent/oversized (logged, never silent). */
+    private Map<String, Object> legacyCustomData(ItemStack legacy, ResourceLocation id) {
         try {
             Object tag = legacy.getTagCompound();
             if (tag == null) return null;
             String snbt = String.valueOf(tag);
-            if (snbt.length() > 6000) return null;
-            return NbtJson.snbtToJsonMap(snbt);
+            if (snbt.length() > 6000) {
+                Mappings.logOnce("nbtOversized:" + id,
+                        "Legacy NBT for {} is {} chars (>6000 limit); custom_data dropped from converted result",
+                        id, snbt.length());
+                return null;
+            }
+            return NbtJson.snbtToJsonMap(snbt, id.toString());
         } catch (Throwable t) {
+            Mappings.logOnce("nbtError:" + id,
+                    "Legacy NBT for {} could not be read ({}); custom_data dropped", id, t.toString());
             return null;
         }
     }
