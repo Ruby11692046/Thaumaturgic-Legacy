@@ -1823,13 +1823,67 @@ final class Converter {
         }
     }
 
+    private final Map<String, String> entityIcons = new HashMap<>();
+    private List<java.nio.file.Path> entityIconJars;
+
+    /**
+     * Icon for a scanned-entity entry. Thaumaturge's ResearchIcon is only a
+     * ResourceLocation plus a kind (texture when the path ends in .png, item
+     * otherwise), so it cannot carry the meta/component that distinguishes
+     * variants of TC4/TH's single custom spawn-egg item
+     * (thaumcraft_l1710:itemspawneregg metas 0-28, thaumichorizons:spawneregg);
+     * SpawnEggItem.byId therefore never resolves those entities and the bare
+     * custom-egg item id would render the same default variant for all of
+     * them. Resolution order: a real per-type spawn egg, then the original
+     * research texture r_&lt;entity&gt;.png (Thaumaturge native scanned
+     * entries use these; TC4 names squash underscores, e.g.
+     * r_taintcrawler.png, so both spellings are tried, in the thaumaturge
+     * namespace first and then the TC4 namespace, verified against the
+     * actual jars), then a Thaumaturge-equivalent spawn egg item, and only
+     * then the wisp fallback, logged once per entity so an E2 run can count
+     * the unresolved remainder.
+     */
     private String entityIcon(ResourceLocation entityId) {
+        return entityIcons.computeIfAbsent(entityId.toString(), key -> resolveEntityIcon(entityId));
+    }
+
+    private String resolveEntityIcon(ResourceLocation entityId) {
         var type = BuiltInRegistries.ENTITY_TYPE.get(entityId);
         SpawnEggItem egg = type == null ? null : SpawnEggItem.byId(type);
         if (egg != null) {
             ResourceLocation eggId = BuiltInRegistries.ITEM.getKey(egg);
             if (eggId != null) return eggId.toString();
         }
+        String path = entityId.getPath();
+        // Native scanned entries rename three icons outright
+        // (brainy_zombie -> r_angryzombie, eldritch_crab -> r_crab,
+        // thaumic_slime -> r_thaumslime in Thaumaturge 1.1.1).
+        String alias = switch (path) {
+            case "brainy_zombie" -> "angryzombie";
+            case "eldritch_crab" -> "crab";
+            case "thaumic_slime" -> "thaumslime";
+            default -> null;
+        };
+        java.util.LinkedHashSet<String> names = new java.util.LinkedHashSet<>();
+        if (alias != null) names.add(alias);
+        names.add(path.replace("_", ""));
+        names.add(path);
+        if (entityIconJars == null) entityIconJars = legacyJars();
+        for (String ns : List.of("thaumaturge", Mappings.tc4Namespace(), "thaumcraft")) {
+            for (String name : names) {
+                String texture = ns + ":textures/research/r_" + name + ".png";
+                String asset = CategoryBackgrounds.assetPath(texture);
+                if (asset != null && CategoryBackgrounds.findJarWith(entityIconJars, asset) != null) {
+                    return texture;
+                }
+            }
+        }
+        ResourceLocation nativeEgg = ResourceLocation.fromNamespaceAndPath(
+                "thaumaturge", path + "_spawn_egg");
+        if (Mappings.itemExists(nativeEgg)) return nativeEgg.toString();
+        Mappings.logOnce("entityicon:" + entityId,
+                "Scanned entity {} has no spawn egg, r_ research texture or Thaumaturge-equivalent "
+                        + "spawn egg; using the wisp fallback icon", entityId);
         return "thaumaturge:textures/research/r_wisp.png";
     }
 
