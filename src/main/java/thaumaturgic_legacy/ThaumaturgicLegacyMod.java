@@ -58,6 +58,11 @@ public final class ThaumaturgicLegacyMod {
         ScanningManager.register(new LegacyScanBridge());
         registerDefaultSuppressionRules();
         NeoForge.EVENT_BUS.addListener(this::onPlayerTick);
+        // LOWEST so Legacy Connector's ChestLootBridge (default priority)
+        // has already added its pool before the duplicate TC4 entries are
+        // removed; Thaumaturge treasure loot stays authoritative.
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST,
+                LootBridgeDedup::onLootTableLoad);
         FocusEffects.register();
         GolemSealBridge.register();
         if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) {
