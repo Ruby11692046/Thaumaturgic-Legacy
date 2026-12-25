@@ -142,6 +142,24 @@ final class Converter6 {
         }
     }
 
+    /**
+     * Model fixes only, without the TC6 research/recipe conversion. TA and
+     * other 1.12.2 addons register their items through LC even when the
+     * bridge's TC6 half is disabled (tc6Enabled=false, the default), so
+     * their OBJ-variant / custom-loader models still need these repairs;
+     * gating them on the TC6 conversion left impulse_cannon variants and
+     * morphic_tool Unable and bars/strange_crystal on fallback models in
+     * the default configuration. Returns the generated client files.
+     */
+    static Map<String, byte[]> modelFixesOnly() {
+        Converter6 converter = new Converter6(new Model(
+                List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
+                Map.of(), List.of(), List.of()));
+        converter.buildTextureIndex();
+        converter.emitModelFixes();
+        return converter.client;
+    }
+
     static Result convert(Model model) {
         Converter6 converter = new Converter6(model);
         converter.buildTextureIndex();
