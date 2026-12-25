@@ -201,7 +201,20 @@ public final class ThaumaturgicLegacyMod {
         if (!Harvester.thaumcraftPresent && !Harvester6.thaumcraftPresent) return;
         List<net.minecraft.world.item.ItemStack> replacements = new ArrayList<>();
         List<net.minecraft.world.item.ItemStack> removals = new ArrayList<>();
+        // Scan search-only entries too: a SEARCH_TAB_ONLY legacy stack never
+        // appears in getParentEntries, so removal/replacement would miss it.
+        // The same stack object can sit in both sets; identity-dedupe so its
+        // replacement is only accepted once.
+        java.util.Set<net.minecraft.world.item.ItemStack> scanned =
+                java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        List<net.minecraft.world.item.ItemStack> entries = new ArrayList<>();
         for (net.minecraft.world.item.ItemStack stack : event.getParentEntries()) {
+            if (scanned.add(stack)) entries.add(stack);
+        }
+        for (net.minecraft.world.item.ItemStack stack : event.getSearchEntries()) {
+            if (scanned.add(stack)) entries.add(stack);
+        }
+        for (net.minecraft.world.item.ItemStack stack : entries) {
             ResourceLocation id = BuiltInRegistries.ITEM.getKey(stack.getItem());
             if (id == null) continue;
             if (Foci.isLegacyFocus(id)) {
@@ -213,12 +226,19 @@ public final class ThaumaturgicLegacyMod {
             if (!Mappings.isThaumcraftDisplayNamespace(id)) continue;
             String path = id.getPath();
             boolean plainThaumcraft = id.getNamespace().equals("thaumcraft");
-            if (plainThaumcraft && path.equals("wandcasting")) {
+            // Wand stacks/parts are TC4 content: in TC4+TC6 side-by-side runs
+            // TC4 lives under thaumcraft_l1710 and plain thaumcraft is TC6, so
+            // gate on TC4's actual namespace (Mappings.tc4Namespace), not the
+            // plain name. The thaumonomicon/research_table hiding below stays
+            // plain-namespace: those are the TC6 surfaces.
+            boolean tc4 = Harvester.thaumcraftPresent
+                    && id.getNamespace().equals(Mappings.tc4Namespace());
+            if (tc4 && path.equals("wandcasting")) {
                 ItemStack legacy = (ItemStack) LegacyItems.toLegacy(stack, LegacyVersion.V1_7_10);
                 net.minecraft.world.item.ItemStack wand = Mappings.wandStackFromLegacy(legacy);
                 if (!wand.isEmpty()) replacements.add(wand);
                 removals.add(stack);
-            } else if (plainThaumcraft && (path.startsWith("wandcap") || path.startsWith("wandrod"))) {
+            } else if (tc4 && (path.startsWith("wandcap") || path.startsWith("wandrod"))) {
                 net.minecraft.world.item.ItemStack part = wandPartReplacement(path);
                 if (part == null) continue; // unmapped part: keep the real TC4 item
                 replacements.add(part);
