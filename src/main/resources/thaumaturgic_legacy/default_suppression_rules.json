@@ -4311,6 +4311,78 @@
         "convert"
       ],
       "replacement": "thaumaturge:flux_goo_bucket"
+    },
+    {
+      "target": "thaumcraft_l1710:itemresource_18",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "minecraft:gold_nugget"
+    },
+    {
+      "target": "thaumcraft_l1710:gold_coin",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "minecraft:gold_nugget"
+    },
+    {
+      "target": "thaumcraft_l1710:itemringrunic",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:ring_mundane"
+    },
+    {
+      "target": "thaumcraft_l1710:itemringrunic_1",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:ring_mundane"
+    },
+    {
+      "target": "thaumcraft_l1710:ring_of_runic_shielding",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:ring_mundane"
+    },
+    {
+      "target": "thaumcraft_l1710:itemringrunic_2",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:ring_fancy"
+    },
+    {
+      "target": "thaumcraft_l1710:charged_ring_of_shielding",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:ring_fancy"
+    },
+    {
+      "target": "thaumcraft_l1710:itemringrunic_3",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:ring_fancy"
+    },
+    {
+      "target": "thaumcraft_l1710:revitalizing_ring_of_shielding",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:ring_fancy"
     }
   ]
 }
