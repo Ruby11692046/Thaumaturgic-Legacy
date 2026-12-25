@@ -3297,7 +3297,9 @@ final class Converter6 {
      * conversion does not carry them. This phase only runs on the TC6 path:
      * with {@code tc6Enabled=false} Harvester6 returns before conversion, so
      * no override is generated and TA subtitles stay absent, consistent with
-     * the whole TC6 side being off.
+     * the whole TC6 side being off. The same phase also emits the TC6
+     * {@code thaumcraft:runicshieldcharge} alias (see below), likewise
+     * TC6-side only.
      */
     private void convertSoundSubtitles() {
         for (LegacyMod mod : LegacyApi.mods(LegacyVersion.V1_12_2)) {
@@ -3335,7 +3337,34 @@ final class Converter6 {
                         }
                     }
                 }
-                if (!usesInnerSubtitle) continue;
+                // TC6 registers thaumcraft:runicshieldcharge (SoundsTC) but its
+                // sounds.json declares the event as runicshieldecharge (extra
+                // 'e'), so in a TC6-only install the event has no registration
+                // and plays as missing sound (a TC4 install masks it: the TC4
+                // sounds.json provides the correctly spelled event). Restore
+                // the original intent with an alias event pointing at the
+                // original ogg/category, emitted as the only event of a
+                // generated sounds.json so every other event stays untouched.
+                // No replace flag: with TC4 present the alias merely appends
+                // the same ogg to the existing registration and keeps its
+                // category; TC6-only it is the first registration.
+                boolean runicAlias = namespace.equals("thaumcraft")
+                        && root.has("runicshieldecharge") && !root.has("runicshieldcharge")
+                        && root.get("runicshieldecharge").isJsonObject();
+                if (!usesInnerSubtitle && !runicAlias) continue;
+                if (!usesInnerSubtitle) {
+                    com.google.gson.JsonObject alias = root.getAsJsonObject("runicshieldecharge")
+                            .deepCopy();
+                    if (alias.has("category") && !alias.has("legacy_category")) {
+                        alias.add("legacy_category", alias.get("category").deepCopy());
+                    }
+                    com.google.gson.JsonObject aliasRoot = new com.google.gson.JsonObject();
+                    aliasRoot.add("runicshieldcharge", alias);
+                    putClient("assets/" + namespace + "/sounds.json", gsonToPlain(aliasRoot));
+                    LOG.info("Sound alias {}:runicshieldcharge -> runicshieldecharge event "
+                            + "(original ogg/category)", namespace);
+                    continue;
+                }
                 int lifted = 0;
                 int dropped = 0;
                 for (Map.Entry<String, com.google.gson.JsonElement> event : root.entrySet()) {
