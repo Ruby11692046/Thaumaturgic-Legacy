@@ -170,14 +170,35 @@ final class LangHarvest {
         String direct = map.get("entity." + ns + "." + path + ".name");
         if (direct != null) return direct;
         String squashed = path.replace("_", "");
+        String namespaced = ns.replace("_", "") + squashed;
+        // Deterministic priority, independent of HashMap iteration order:
+        // exact squashed name, then namespace-prefixed name, then the
+        // shortest remaining suffix match (least extra prefix, so e.g.
+        // Golem beats EldritchGolem and BrainyZombie beats
+        // GiantBrainyZombie). A tie between different values at the best
+        // rank is ambiguous: generate nothing rather than a wrong name.
+        int bestRank = Integer.MAX_VALUE;
+        int bestLength = Integer.MAX_VALUE;
+        String best = null;
+        boolean ambiguous = false;
         for (Map.Entry<String, String> e : map.entrySet()) {
             String key = e.getKey();
             if (!key.startsWith("entity.") || !key.endsWith(".name")) continue;
             String middle = key.substring("entity.".length(), key.length() - ".name".length())
                     .toLowerCase(java.util.Locale.ROOT).replace("_", "").replace(".", "");
-            if (middle.equals(squashed) || middle.endsWith(squashed)) return e.getValue();
+            if (!middle.endsWith(squashed)) continue;
+            int rank = middle.equals(squashed) ? 0 : middle.equals(namespaced) ? 1 : 2;
+            if (rank < bestRank || (rank == bestRank && middle.length() < bestLength)) {
+                bestRank = rank;
+                bestLength = middle.length();
+                best = e.getValue();
+                ambiguous = false;
+            } else if (rank == bestRank && middle.length() == bestLength
+                    && !e.getValue().equals(best)) {
+                ambiguous = true;
+            }
         }
-        return null;
+        return ambiguous ? null : best;
     }
 
     private static String getFrom(Map<String, Map<String, String>> source, String locale, String key) {
