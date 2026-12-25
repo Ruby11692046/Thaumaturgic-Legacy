@@ -3200,6 +3200,22 @@ final class Converter6 {
                 if (name != null) modLangPut(id.getNamespace(), locale, descriptionId, name);
             }
         }
+        // Old-key aliases (LangHarvest.ALIASES6): also emit the current key
+        // itself into the generated thaumcraft lang, but only for locales
+        // whose own harvested map has the old key and lacks the current
+        // one, so no locale's existing text (or en_us) is overwritten.
+        // This covers keys with no item/block descriptionId path, such as
+        // focus.projectile.* upgrade names.
+        if (namespaces.contains("thaumcraft")) {
+            for (Map.Entry<String, String> alias : LangHarvest.ALIASES6.entrySet()) {
+                for (Map.Entry<String, Map<String, String>> locale : LangHarvest.LANG6.entrySet()) {
+                    Map<String, String> map = locale.getValue();
+                    if (!map.containsKey(alias.getKey()) && map.containsKey(alias.getValue())) {
+                        modLangPut("thaumcraft", locale.getKey(), alias.getKey(), map.get(alias.getValue()));
+                    }
+                }
+            }
+        }
     }
 
     private String legacyItemName(ResourceLocation id, String locale) {

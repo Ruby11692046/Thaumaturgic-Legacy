@@ -158,9 +158,37 @@ final class LangHarvest {
         return getFrom(LANG, locale, key);
     }
 
-    /** TC6 counterpart of {@link #get}. */
+    /**
+     * TC6 current key -&gt; old key that still carries the original text in
+     * some shipped locales (ja_jp for all eight; the ja seeking.friendly
+     * entry is even misspelled {@code frieandly} in the original). The
+     * current keys exist in en_us, so a plain en_us fallback returned
+     * English names even though the original translation was in the jar.
+     * Only original legacy text is ever returned through these aliases;
+     * no Legacy-authored translation is added.
+     */
+    static final Map<String, String> ALIASES6 = Map.of(
+            "item.cloud_ring.name", "item.nimbus_ring.name",
+            "tile.banner_lightblue.name", "tile.banner_light_blue.name",
+            "tile.candle_lightblue.name", "tile.candle_light_blue.name",
+            "tile.nitor_lightblue.name", "tile.nitor_light_blue.name",
+            "tile.pillar_arcane.name", "tile.pillar_normal.name",
+            "focus.projectile.bouncy", "focus.common.bouncy",
+            "focus.projectile.seeking.friendly", "focus.common.seeking.frieandly",
+            "focus.projectile.seeking.hostile", "focus.common.seeking.hostile");
+
+    /** TC6 counterpart of {@link #get}, with {@link #ALIASES6} old-key lookup. */
     static String get6(String locale, String key) {
-        return getFrom(LANG6, locale, key);
+        Map<String, String> map = LANG6.get(locale);
+        String value = map == null ? null : map.get(key);
+        String alias = ALIASES6.get(key);
+        if (value == null && alias != null && map != null) value = map.get(alias);
+        if (value == null && !"en_us".equals(locale)) {
+            Map<String, String> en = LANG6.get("en_us");
+            value = en == null ? null : en.get(key);
+            if (value == null && alias != null && en != null) value = en.get(alias);
+        }
+        return value;
     }
 
     /** Legacy entity display name for a modern entity id, from a harvested lang map. */
