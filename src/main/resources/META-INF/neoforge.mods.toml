@@ -1,0 +1,31 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="Bridge code: MIT. This jar contains only bridge code and data — no Thaumcraft, Thaumaturge or Legacy Connector material. Thaumcraft 4 and Thaumcraft 6 by Azanor (user-supplied jars required); Thaumaturge by Leclowndu93150; Legacy Connector by kylepitcock. Unofficial compatibility bridge."
+[[mods]]
+modId="thaumaturgic_legacy"
+version="0.5.8-dev"
+displayName="Thaumaturgic Legacy (Thaumcraft 4 + 6 addon bridge)"
+description="Uses Thaumcraft 4 (1.7.10) and Thaumcraft 6 (1.12.2) addons as Thaumaturge addons: put the real Thaumcraft jars and their addons in mods/1.7.10 and mods/1.12.2 (Legacy Connector translates and runs them), and this bridge converts their research, recipes, aspects and scans into Thaumaturge at startup, remapping Thaumcraft core content to Thaumaturge equivalents."
+authors="Muse (bridge), Azanor (Thaumcraft), Leclowndu93150 (Thaumaturge), kylepitcock (Legacy Connector)"
+[[mixins]]
+config="mixins.thaumaturgic_legacy.json"
+[modproperties.thaumaturgic_legacy]
+legacyconnector-addon=["thaumaturgic_legacy.Harvester", "thaumaturgic_legacy.Harvester6"]
+[[dependencies.thaumaturgic_legacy]]
+modId="thaumaturge"
+type="required"
+versionRange="[1.1.0,1.2)"
+ordering="AFTER"
+side="BOTH"
+[[dependencies.thaumaturgic_legacy]]
+modId="legacyconnector"
+type="required"
+versionRange="[0.5,)"
+ordering="AFTER"
+side="BOTH"
+[[dependencies.thaumaturgic_legacy]]
+modId="element_suppressor"
+type="optional"
+versionRange="[0.1,)"
+ordering="AFTER"
+side="BOTH"

@@ -1,0 +1,12 @@
+build/
+*.class
+*.jar
+*.log
+logs/
+run/
+.gradle/
+*.rej
+*.orig
+.DS_Store
+# third-party converted textures are not committed
+src/main/resources/assets/thaumaturgic_legacy6/textures/

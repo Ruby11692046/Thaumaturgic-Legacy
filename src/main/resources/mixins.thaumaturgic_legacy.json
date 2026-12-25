@@ -1,0 +1,1 @@
+{"client": ["ThaumonomiconBackgroundMixin", "PartPaletteLegacySelfMixin"], "compatibilityLevel": "JAVA_21", "injectors": {"defaultRequire": 1}, "minVersion": "0.8", "package": "thaumaturgic_legacy.mixin", "required": true, "mixins": ["InfusionMatrixXpMixin", "ThaumostaticHarnessJarMixin", "WandVisHelperEmptyCostsMixin"]}

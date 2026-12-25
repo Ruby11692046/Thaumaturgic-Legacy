@@ -1,0 +1,21 @@
+{
+  "type": "thaumaturge:infusion",
+  "aspects": [
+    { "amount": 32, "aspect": "thaumaturge:aer" },
+    { "amount": 16, "aspect": "thaumaturge:motus" },
+    { "amount": 32, "aspect": "thaumaturge:potentia" },
+    { "amount": 16, "aspect": "thaumaturge:volatus" }
+  ],
+  "catalyst": { "item": "thaumaturge:girdle_mundane" },
+  "components": [
+    { "item": "thaumaturge:crystal_aer" },
+    { "item": "thaumaturge:crystal_terra" },
+    { "item": "minecraft:gold_ingot" },
+    { "item": "minecraft:gold_ingot" },
+    { "item": "minecraft:feather" },
+    { "item": "minecraft:feather" }
+  ],
+  "instability": 2,
+  "research": { "entry": "thaumaturge:thaumostatic_harness" },
+  "result": { "count": 1, "id": "thaumaturgic_legacy6:thaumostatic_girdle" }
+}
