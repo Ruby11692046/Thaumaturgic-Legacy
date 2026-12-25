@@ -386,10 +386,12 @@ public class TravelingTrunkEntity extends PathfinderMob implements MenuProvider 
         }
         if (!this.level().isClientSide) {
             this.setUpgrade(meta); // Earth -> rows 4
-            // TODO(E2): original sound thaumcraft:upgrade has no confirmed
-            // Thaumaturge equivalent id; thaumaturge:upgrade sound exists in
-            // the 1.1.1 jar but its SoundEvent id is unverified.
-            this.playSound(SoundEvents.ITEM_PICKUP, 1.0F, 1.0F);
+            // Original thaumcraft:upgrade sound, resolved in the unified
+            // order thaumcraft_l1710 -> thaumcraft -> thaumaturge (shared
+            // with GolemSealBridge). ITEM_PICKUP remains only as the
+            // fallback when no upgrade sound is registered at all.
+            this.playSound(thaumaturgic_legacy.UpgradeSound.resolve()
+                    .orElse(SoundEvents.ITEM_PICKUP), 1.0F, 1.0F);
             if (!player.getAbilities().instabuild) {
                 held.shrink(1);
             }
