@@ -178,6 +178,7 @@ final class Converter6 {
         converter.runPhase("legacyNames", converter::convertLegacyNames);
         converter.runPhase("aspectGuarantee", converter::ensureAspectDefinitions);
         converter.runPhase("titleLang", converter::ensureTitleLang);
+        converter.runPhase("soundSubtitles", converter::convertSoundSubtitles);
         converter.runPhase("lang", converter::writeLang);
         Stats stats = new Stats(converter.entriesConverted, converter.entriesCoreMapped,
                 converter.droppedReasons.size(), List.copyOf(converter.droppedReasons),
@@ -3261,6 +3262,152 @@ final class Converter6 {
             if (value != null) return value;
         }
         return null;
+    }
+
+    /**
+     * Lifts legacy per-sound {@code subtitle} entries to the modern event-level
+     * {@code subtitle} field. Some 1.12.2 addons (ThaumicAugmentation: all 17
+     * events) declare the subtitle inside each sound object, a position the
+     * modern sound loader does not read, so those subtitles never display.
+     * Only namespaces whose installed legacy jar actually uses the inner form
+     * get a generated {@code assets/<ns>/sounds.json} override in the
+     * generated pack (which sits above Legacy Connector's packs); every other
+     * field (category, sound names, stream flags) is carried over unchanged.
+     * A subtitle key with no lang entry in any harvested locale is dropped
+     * rather than completed with invented text (TA {@code cutter_loop}: the
+     * key is absent from all five shipped locales, so the event keeps its
+     * sound but shows no subtitle). Kept subtitle keys are also emitted into
+     * the generated lang files so they resolve even if the legacy .lang
+     * conversion does not carry them. This phase only runs on the TC6 path:
+     * with {@code tc6Enabled=false} Harvester6 returns before conversion, so
+     * no override is generated and TA subtitles stay absent, consistent with
+     * the whole TC6 side being off.
+     */
+    private void convertSoundSubtitles() {
+        for (LegacyMod mod : LegacyApi.mods(LegacyVersion.V1_12_2)) {
+            try {
+                convertSoundSubtitles(mod);
+            } catch (Exception e) {
+                LOG.warn("Could not lift sound subtitles of legacy mod {}", mod.legacyId(), e);
+            }
+        }
+    }
+
+    private void convertSoundSubtitles(LegacyMod mod) throws Exception {
+        Path jar = mod.file();
+        if (jar == null || !Files.isRegularFile(jar)) return;
+        try (ZipInputStream zip = new ZipInputStream(Files.newInputStream(jar))) {
+            ZipEntry entry;
+            while ((entry = zip.getNextEntry()) != null) {
+                String name = entry.getName();
+                String[] parts = name.split("/", 3);
+                if (parts.length != 3 || !parts[0].equals("assets") || !parts[2].equals("sounds.json")) {
+                    continue;
+                }
+                String namespace = parts[1];
+                com.google.gson.JsonObject root = com.google.gson.JsonParser
+                        .parseString(new String(zip.readAllBytes(), StandardCharsets.UTF_8))
+                        .getAsJsonObject();
+                boolean usesInnerSubtitle = false;
+                for (Map.Entry<String, com.google.gson.JsonElement> event : root.entrySet()) {
+                    if (!event.getValue().isJsonObject()) continue;
+                    com.google.gson.JsonElement sounds = event.getValue().getAsJsonObject().get("sounds");
+                    if (sounds == null || !sounds.isJsonArray()) continue;
+                    for (com.google.gson.JsonElement sound : sounds.getAsJsonArray()) {
+                        if (sound.isJsonObject() && sound.getAsJsonObject().has("subtitle")) {
+                            usesInnerSubtitle = true;
+                        }
+                    }
+                }
+                if (!usesInnerSubtitle) continue;
+                int lifted = 0;
+                int dropped = 0;
+                for (Map.Entry<String, com.google.gson.JsonElement> event : root.entrySet()) {
+                    if (!event.getValue().isJsonObject()) continue;
+                    com.google.gson.JsonObject eventObj = event.getValue().getAsJsonObject();
+                    com.google.gson.JsonElement sounds = eventObj.get("sounds");
+                    Set<String> subtitles = new LinkedHashSet<>();
+                    if (sounds != null && sounds.isJsonArray()) {
+                        for (com.google.gson.JsonElement sound : sounds.getAsJsonArray()) {
+                            if (sound.isJsonObject() && sound.getAsJsonObject().has("subtitle")) {
+                                subtitles.add(sound.getAsJsonObject().get("subtitle").getAsString());
+                                sound.getAsJsonObject().remove("subtitle");
+                            }
+                        }
+                    }
+                    if (subtitles.isEmpty() || eventObj.has("subtitle")) continue;
+                    if (subtitles.size() == 1) {
+                        String key = subtitles.iterator().next();
+                        if (subtitleLangExists(key)) {
+                            eventObj.addProperty("subtitle", key);
+                            // Vanilla SoundManager only adopts a registration's
+                            // subtitle on first registration or when replace is
+                            // true; later packs merely append sounds to the
+                            // existing WeighedSoundEvents. The legacy mod's own
+                            // sounds.json (subtitle null) registers first, so
+                            // without replace the lifted subtitle is discarded
+                            // even though this pack sits on top. Replace also
+                            // avoids duplicating the carried-over sounds.
+                            eventObj.addProperty("replace", true);
+                            // Legacy Connector rewrites category to
+                            // legacy_category in its translated sounds.json;
+                            // keep that field so replacing its registration
+                            // does not drop the legacy category routing.
+                            if (eventObj.has("category") && !eventObj.has("legacy_category")) {
+                                eventObj.add("legacy_category", eventObj.get("category").deepCopy());
+                            }
+                            lifted++;
+                            for (Map.Entry<String, Map<String, String>> locale : LangHarvest.LANG6.entrySet()) {
+                                String value = locale.getValue().get(key);
+                                if (value != null) modLangPut(namespace, locale.getKey(), key, value);
+                            }
+                            continue;
+                        }
+                        LOG.info("Sound subtitle {}:{} dropped: key {} has no lang entry in any locale",
+                                namespace, event.getKey(), key);
+                    } else {
+                        LOG.info("Sound subtitle {}:{} dropped: {} conflicting inner subtitles {}",
+                                namespace, event.getKey(), subtitles.size(), subtitles);
+                    }
+                    dropped++;
+                }
+                putClient("assets/" + namespace + "/sounds.json", gsonToPlain(root));
+                LOG.info("Lifted sound subtitles for {}: {} event(s) lifted, {} dropped (no lang/conflict)",
+                        namespace, lifted, dropped);
+            }
+        }
+    }
+
+    private static boolean subtitleLangExists(String key) {
+        for (Map<String, String> locale : LangHarvest.LANG6.values()) {
+            if (locale.containsKey(key)) return true;
+        }
+        return false;
+    }
+
+    /** Gson tree to the plain Map/List/scalar shape {@link Json#write} accepts, order preserved. */
+    private static Object gsonToPlain(com.google.gson.JsonElement element) {
+        if (element == null || element.isJsonNull()) return null;
+        if (element.isJsonObject()) {
+            Map<String, Object> out = new LinkedHashMap<>();
+            for (Map.Entry<String, com.google.gson.JsonElement> e : element.getAsJsonObject().entrySet()) {
+                out.put(e.getKey(), gsonToPlain(e.getValue()));
+            }
+            return out;
+        }
+        if (element.isJsonArray()) {
+            List<Object> out = new ArrayList<>();
+            for (com.google.gson.JsonElement e : element.getAsJsonArray()) out.add(gsonToPlain(e));
+            return out;
+        }
+        com.google.gson.JsonPrimitive primitive = element.getAsJsonPrimitive();
+        if (primitive.isBoolean()) return primitive.getAsBoolean();
+        if (primitive.isNumber()) {
+            double value = primitive.getAsDouble();
+            return value == Math.rint(value) && Math.abs(value) < 1.0e15
+                    ? (Object) (long) value : (Object) value;
+        }
+        return primitive.getAsString();
     }
 
     private void writeLang() {
