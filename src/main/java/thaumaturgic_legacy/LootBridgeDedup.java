@@ -34,12 +34,11 @@ import org.slf4j.LoggerFactory;
  * and all vanilla entries stay untouched. This adds no loot definition of
  * our own; it only deduplicates.
  *
- * <p>Scope is exactly the seven tables the treasure modifiers cover.
- * {@code minecraft:chests/village/village_weaponsmith} is deliberately not
- * included yet: Thaumaturge's {@code village_smith_quicksilver} modifier
- * adds {@code treasure_smith} (quicksilver) there, which looks like the
- * equivalent of TC4's villageBlacksmith registration, but that table stays
- * held until the equivalence is judged.
+ * <p>Scope is the seven tables the treasure modifiers cover, plus
+ * {@code minecraft:chests/village/village_weaponsmith}: Thaumaturge's
+ * {@code village_smith_quicksilver} modifier adds {@code treasure_smith}
+ * (quicksilver) there, the judged equivalent of TC4's villageBlacksmith
+ * registration, so the bridge entry would double it the same way.
  */
 final class LootBridgeDedup {
     private static final Logger LOG = LoggerFactory.getLogger("thaumaturgic_legacy");
@@ -52,7 +51,8 @@ final class LootBridgeDedup {
             ResourceLocation.withDefaultNamespace("chests/abandoned_mineshaft"),
             ResourceLocation.withDefaultNamespace("chests/stronghold_corridor"),
             ResourceLocation.withDefaultNamespace("chests/stronghold_crossing"),
-            ResourceLocation.withDefaultNamespace("chests/stronghold_library"));
+            ResourceLocation.withDefaultNamespace("chests/stronghold_library"),
+            ResourceLocation.withDefaultNamespace("chests/village/village_weaponsmith"));
 
     private static final Field TABLE_POOLS = field(LootTable.class, "pools");
     private static final Field POOL_ENTRIES = field(LootPool.class, "entries");
