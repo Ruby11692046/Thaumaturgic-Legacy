@@ -139,8 +139,8 @@ public final class Mappings6 {
      * converter generates them under NS6 otherwise); anything else is generated under NS6.
      */
     static ResourceLocation aspectId6(String tag) {
-        if (tag == null) return null;
-        String lower = tag.toLowerCase(Locale.ROOT);
+        String lower = Mappings.normalizeAspectTag(tag);
+        if (lower == null) return null;
         ResourceLocation tc4 = Mappings.aspectId(lower);
         if (tc4 != null && tc4.getNamespace().equals("thaumaturge")) return tc4;
         if (TC4_GENERATED_TAGS.contains(lower) && Harvester.thaumcraftPresent) return tc4;

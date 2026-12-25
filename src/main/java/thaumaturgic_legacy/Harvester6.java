@@ -78,7 +78,26 @@ public final class Harvester6 implements LegacyAddon {
 
     @Override
     public void onLegacyLoadComplete() {
-        if (!BridgeConfig.tc6Enabled()) return;
+        if (!BridgeConfig.tc6Enabled()) {
+            // TC6 research conversion stays off, but 1.12.2 addon items
+            // (TA impulse_cannon/morphic_tool, bars/strange_crystal) are
+            // still registered by LC and need the model repairs.
+            try {
+                Map<String, byte[]> client = Converter6.modelFixesOnly();
+                if (!client.isEmpty()) {
+                    GeneratedPack.contribute("tc6-model-fixes", Map.of(), client);
+                    if (net.neoforged.fml.loading.FMLEnvironment.dist
+                            == net.neoforged.api.distmarker.Dist.CLIENT) {
+                        ClientReload.scheduleReload();
+                    }
+                    LOG.info("TC6 disabled: emitted {} model-fix asset file(s) "
+                            + "for co-installed 1.12.2 addons", client.size());
+                }
+            } catch (RuntimeException e) {
+                LOG.error("Model-fix emission (TC6 disabled) failed", e);
+            }
+            return;
+        }
         thaumcraftPresent = Tc6.present();
         if (!thaumcraftPresent || converted) return;
         converted = true;

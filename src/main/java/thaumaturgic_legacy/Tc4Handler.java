@@ -136,7 +136,9 @@ final class Tc4Handler {
         if (modern == null || modern.isEmpty()) return out;
         for (var entry : AspectIndexAccess.of(modern).entries()) {
             String tag = Mappings.tc4Tag(entry.aspect().unwrapKey().map(ResourceKey::location).orElse(null));
-            if (tag != null) out.put(tag, entry.amount());
+            // tc4Tag collapses namespaces (praemunio/tutamen etc.): sum on
+            // collision instead of overwriting, or amount is silently lost.
+            if (tag != null) out.merge(tag, entry.amount(), Integer::sum);
         }
         return out;
     }

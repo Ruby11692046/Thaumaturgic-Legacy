@@ -296,6 +296,7 @@ thaumcraft:itemresource_14	thaumaturge:salis_mundus
 thaumcraft:itemresource_15	thaumaturge:primal_charm
 thaumcraft:itemresource_16	thaumaturge:ingot_void
 thaumcraft:itemresource_17	thaumaturge:void_seed
+thaumcraft:itemresource_18	minecraft:gold_nugget
 thaumcraft:itemresource_2	thaumaturge:ingot_thaumium
 thaumcraft:itemresource_3	thaumaturge:quicksilver
 thaumcraft:itemresource_4	thaumaturge:tallow
@@ -304,6 +305,10 @@ thaumcraft:itemresource_6	thaumaturge:amber
 thaumcraft:itemresource_7	thaumaturge:fabric
 thaumcraft:itemresource_8	thaumaturge:filter
 thaumcraft:itemresource_9	thaumaturge:curio_knowledge
+thaumcraft:itemringrunic	thaumaturge:ring_mundane
+thaumcraft:itemringrunic_1	thaumaturge:ring_mundane
+thaumcraft:itemringrunic_2	thaumaturge:ring_fancy
+thaumcraft:itemringrunic_3	thaumaturge:ring_fancy
 thaumcraft:itemsanitychecker	thaumaturge:sanity_checker
 thaumcraft:itemsanitysoap	thaumaturge:sanity_soap
 thaumcraft:itemshard	thaumaturge:essentia_crystal
@@ -364,3 +369,7 @@ thaumcraft:wandrod_57	thaumaturge:staff_rod_bone
 thaumcraft:wandrod_6	thaumaturge:wand_rod_blaze
 thaumcraft:wandrod_7	thaumaturge:wand_rod_bone
 thaumcraft:itemgirdlehover	thaumaturgic_legacy6:thaumostatic_girdle
+thaumcraft:gold_coin	minecraft:gold_nugget
+thaumcraft:ring_of_runic_shielding	thaumaturge:ring_mundane
+thaumcraft:charged_ring_of_shielding	thaumaturge:ring_fancy
+thaumcraft:revitalizing_ring_of_shielding	thaumaturge:ring_fancy
