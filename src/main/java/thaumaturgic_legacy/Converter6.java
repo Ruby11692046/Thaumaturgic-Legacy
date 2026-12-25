@@ -2345,7 +2345,12 @@ final class Converter6 {
             String registryName = Tc6.stackRegistryName(icon.legacyStack());
             if (registryName != null) {
                 ResourceLocation byRaw = Mappings6.modernItemId6(registryName, icon.data());
-                if (byRaw != null) return byRaw.toString();
+                // Route through safeItemIcon like the primary id: an unsafe
+                // (OBJ-model) item must not enter icons directly, or the
+                // checker texture becomes the research icon. Null here falls
+                // through to the unresolved path / fallbackIcon.
+                String safeByRaw = safeItemIcon(entry, byRaw);
+                if (safeByRaw != null) return safeByRaw;
             }
             LOG.warn("TC6 entry {} item icon unresolved: {}", entry.key(), icon.describe());
             return null;
@@ -2396,7 +2401,10 @@ final class Converter6 {
             ResourceLocation snake = ResourceLocation.fromNamespaceAndPath(parsed.getNamespace(),
                     Mappings.snake(parsed.getPath()));
             ResourceLocation snakeId = Mappings6.modernItemId6(snake.toString(), data);
-            if (snakeId != null) return snakeId.toString();
+            // Same unsafe(OBJ) guard as the primary id; null falls through
+            // to the item-texture probe and then the fallback.
+            String safeSnake = safeItemIcon(entry, snakeId);
+            if (safeSnake != null) return safeSnake;
             String texture = parsed.getNamespace() + ":textures/item/" + parsed.getPath() + ".png";
             String validated = validatedTexture(texture, "entry " + entry.key() + " icon item texture");
             if (validated != null) return cropStripIfNeeded(validated);
