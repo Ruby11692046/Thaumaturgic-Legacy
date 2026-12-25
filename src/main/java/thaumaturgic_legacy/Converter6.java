@@ -887,13 +887,31 @@ final class Converter6 {
             ResourceLocation eggId = BuiltInRegistries.ITEM.getKey(egg);
             if (eggId != null) return eggId.toString();
         }
+        // TC4/Thaumaturge research textures squash underscores
+        // (r_taintcrawler.png, r_angryzombie.png); try both spellings.
+        String path = entityId.getPath();
+        String alias = switch (path) {
+            case "brainy_zombie" -> "angryzombie";
+            case "eldritch_crab" -> "crab";
+            case "thaumic_slime" -> "thaumslime";
+            default -> null;
+        };
+        java.util.LinkedHashSet<String> names = new java.util.LinkedHashSet<>();
+        if (alias != null) names.add(alias);
+        names.add(path.replace("_", ""));
+        names.add(path);
         for (String ns : List.of("thaumaturge", "thaumcraft")) {
-            String texture = ns + ":textures/research/r_" + entityId.getPath() + ".png";
-            if (textureExists(texture)) {
-                validatedTextures.add(texture);
-                return texture;
+            for (String name : names) {
+                String texture = ns + ":textures/research/r_" + name + ".png";
+                if (textureExists(texture)) {
+                    validatedTextures.add(texture);
+                    return texture;
+                }
             }
         }
+        ResourceLocation nativeEgg = ResourceLocation.fromNamespaceAndPath(
+                "thaumaturge", path + "_spawn_egg");
+        if (Mappings.itemExists(nativeEgg)) return nativeEgg.toString();
         return fallbackTexture("entity/" + entityId.getPath(), "entity:" + entityId);
     }
 
