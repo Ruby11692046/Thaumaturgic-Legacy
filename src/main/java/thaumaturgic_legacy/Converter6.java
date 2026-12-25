@@ -1260,9 +1260,15 @@ final class Converter6 {
         Map<String, Object> json = Json.obj("id", id.toString(), "count", Math.max(1, ref.count()));
         Map<String, Object> components = ref.legacyStack() == null ? null
                 : EssentiaItems.tc6ResultComponents(ref.legacyStack(), id);
-        if (components == null && ref.nbt() != null && ref.nbt().length() <= 6000) {
-            Map<String, Object> customData = NbtJson.snbtToJsonMap(ref.nbt());
-            if (customData != null) components = Json.obj("minecraft:custom_data", customData);
+        if (components == null && ref.nbt() != null) {
+            if (ref.nbt().length() > 6000) {
+                Mappings.logOnce("nbtOversized6:" + id,
+                        "TC6 legacy NBT for {} is {} chars (>6000 limit); custom_data dropped from converted result",
+                        id, ref.nbt().length());
+            } else {
+                Map<String, Object> customData = NbtJson.snbtToJsonMap(ref.nbt(), id.toString());
+                if (customData != null) components = Json.obj("minecraft:custom_data", customData);
+            }
         }
         if (components != null) json.put("components", components);
         return json;
@@ -1590,7 +1596,7 @@ final class Converter6 {
             recipeSkipReasons.add(recipe.id() + ": infusion result/catalyst did not resolve");
             return null;
         }
-        Map<String, Object> patchData = catalystPatch ? NbtJson.snbtToJsonMap(output.nbt()) : null;
+        Map<String, Object> patchData = catalystPatch ? NbtJson.snbtToJsonMap(output.nbt(), recipe.id()) : null;
         if (catalystPatch && patchData == null) {
             recipeSkipReasons.add(recipe.id() + ": infusion catalyst NBT did not parse");
             return null;
