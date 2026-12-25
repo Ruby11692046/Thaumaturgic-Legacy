@@ -58,6 +58,7 @@ public final class ThaumaturgicLegacyMod {
         ScanningManager.register(new LegacyScanBridge());
         registerDefaultSuppressionRules();
         NeoForge.EVENT_BUS.addListener(this::onPlayerTick);
+        CarryoverConversion.register();
         FocusEffects.register();
         GolemSealBridge.register();
         if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) {

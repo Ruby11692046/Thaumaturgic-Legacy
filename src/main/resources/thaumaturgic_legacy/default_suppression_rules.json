@@ -4383,6 +4383,150 @@
         "convert"
       ],
       "replacement": "thaumaturge:ring_fancy"
+    },
+    {
+      "target": "thaumcraft_l1710:wandcasting",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:wand"
+    },
+    {
+      "target": "thaumcraft_l1710:wand_casting",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:wand"
+    },
+    {
+      "target": "thaumcraft_l1710:phial_of_essentia",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:phial"
+    },
+    {
+      "target": "thaumcraft_l1710:fire_shard",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:essentia_crystal"
+    },
+    {
+      "target": "thaumcraft_l1710:water_shard",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:essentia_crystal"
+    },
+    {
+      "target": "thaumcraft_l1710:earth_shard",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:essentia_crystal"
+    },
+    {
+      "target": "thaumcraft_l1710:order_shard",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:essentia_crystal"
+    },
+    {
+      "target": "thaumcraft_l1710:entropy_shard",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:essentia_crystal"
+    },
+    {
+      "target": "thaumcraft_l1710:balanced_shard",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:essentia_crystal"
+    },
+    {
+      "target": "thaumcraft_l1710:itemresearchnotes",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:research_note"
+    },
+    {
+      "target": "thaumcraft_l1710:itemgolemplacer",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:golem"
+    },
+    {
+      "target": "thaumcraft_l1710:wood_golem",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:golem"
+    },
+    {
+      "target": "thaumcraft_l1710:tallow_golem",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:golem"
+    },
+    {
+      "target": "thaumcraft_l1710:clay_golem",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:golem"
+    },
+    {
+      "target": "thaumcraft_l1710:flesh_golem",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:golem"
+    },
+    {
+      "target": "thaumcraft_l1710:stone_golem",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:golem"
+    },
+    {
+      "target": "thaumcraft_l1710:iron_golem",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:golem"
+    },
+    {
+      "target": "thaumcraft_l1710:thaumium_golem",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:golem"
     }
   ]
 }
