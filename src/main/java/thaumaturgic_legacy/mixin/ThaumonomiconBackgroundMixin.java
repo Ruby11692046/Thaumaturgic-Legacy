@@ -2,76 +2,67 @@ package thaumaturgic_legacy.mixin;
 
 import com.leclowndu93150.thaumaturge.client.screen.research.ThaumonomiconBrowserScreen;
 import com.mojang.blaze3d.systems.RenderSystem;
+import java.io.InputStream;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.ResourceLocation;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * Single-image rendering for bridge-generated Thaumonomicon category
- * backgrounds, following TC4's GuiResearchBrowser: a fixed-area crop
- * window (112x98 of a 256-normalized texture, about 16.75% of the area)
- * pans across the image as the research map scrolls. The window aspect
- * follows the destination rectangle so the picture is not distorted
- * (Thaumaturge's destination is roughly the whole window, unlike TC4's
- * fixed 224x196 pane), while the visible area ratio stays TC4's. Pan is
- * normalized by the category's guiBounds travel: at one end of the map
- * travel the window touches one texture edge, at the other end the
- * opposite edge; a category that fits on screen (travel &lt;= 0) keeps
- * the window centered. Source coordinates are 256-normalized and do not
- * depend on the PNG's actual dimensions, matching TC4 (non-square addon
- * backgrounds scale proportionally, as in TC4).
+ * backgrounds. Legacy TC4/TC6 category backgrounds are single images: TC4's
+ * GuiResearchBrowser draws one image and pans a window across it with
+ * scroll (UV always within [0,1], never tiled). Thaumaturge's
+ * blitLegacyBackground instead tiles every 256 GUI pixels, which suits its
+ * native nebula patterns but loops single-emblem legacy backgrounds.
  *
- * <p>Both blitLegacyBackground call sites are treated the same way: the
- * main background (textureSpace 1024, offset = pan/2) and the overlay
- * background (textureSpace 512, offset = pan/1.5) get the same window
- * and pan fraction, so the overlay stays registered with the main image.
+ * <p>For textures in the bridge namespaces this mixin replaces the tiling
+ * blit with a single image at TC4's absolute display size. TC4's
+ * GuiResearchBrowser shows a 224x196 GUI px window onto the image with the
+ * whole image spanning 512 GUI px (112x98 UV window in 256 UV space at
+ * glScalef(2)), panning u in [0,144] / v in [0,158] with scroll, so an
+ * emblem is seen cropped, never whole. A cover-fit to Thaumaturge's
+ * near-fullscreen canvas instead stretched the image to ~932 GUI px wide
+ * (1080p, GUI scale 2), about 1.8x TC4 — the reported "too big" background.
+ *
+ * <p>Here the image is drawn 512 GUI px wide (aspect preserved), centered
+ * on the canvas, and shifted by the TC4 pan amplitude (288 GUI px
+ * horizontally, 316 vertically, centered) driven by the scroll offsets.
  * Native thaumaturge: textures pass through untouched.
+ *
+ * <p>Margin underlay: Thaumaturge has no separate native layer beneath
+ * the category background. renderBackgroundLayers calls
+ * blitLegacyBackground once with the category's background texture
+ * (size 1024) and then the optional overlay (size 512); for native
+ * categories that single call tiles the native nebula texture over the
+ * whole canvas. Cancelling it for a legacy texture and drawing only
+ * the 512 GUI px image therefore leaves the canvas margin undrawn and
+ * the world shows through (verified in client E2, 2026-12-22). So for
+ * the main background layer (size 1024) this mixin first tiles
+ * Thaumaturge's native background texture over the full canvas with
+ * exactly blitLegacyBackground's own tiling math, then draws the 512
+ * GUI px legacy image over it. The texture is the same native
+ * background the bridge already substitutes when a legacy tab has no
+ * readable background (Converter/Converter6 fallback
+ * gui_research_back_3_smooth); no darkened cover or other invented
+ * fill is added. The overlay layer (size 512) is not underlaid: the
+ * main layer beneath it already covers the canvas.
  */
 @Mixin(ThaumonomiconBrowserScreen.class)
 public abstract class ThaumonomiconBackgroundMixin {
     private static final Logger LOG = LoggerFactory.getLogger("ThaumaturgicLegacy");
-    /** TC4 crop window area ratio: 112*98 / 256^2. */
-    private static final float WINDOW_AREA_RATIO = (112.0F * 98.0F) / (256.0F * 256.0F);
+    /** Thaumaturge native background tiled under the legacy image (see class doc). */
+    private static final ResourceLocation NATIVE_BACKGROUND = ResourceLocation.fromNamespaceAndPath(
+            "thaumaturge", "textures/gui/gui_research_back_3_smooth.png");
+    private static final Map<ResourceLocation, int[]> DIMENSIONS = new ConcurrentHashMap<>();
     private static boolean loggedActive;
-
-    // Captured from the screen instance before each background render,
-    // because blitLegacyBackground itself is static and receives neither
-    // the guiBounds travel nor the zoom.
-    private static int capturedBoundsLeft;
-    private static int capturedBoundsRight;
-    private static int capturedBoundsTop;
-    private static int capturedBoundsBottom;
-    private static float capturedZoom;
-
-    @Shadow
-    private int guiBoundsLeft;
-
-    @Shadow
-    private int guiBoundsRight;
-
-    @Shadow
-    private int guiBoundsTop;
-
-    @Shadow
-    private int guiBoundsBottom;
-
-    @Shadow
-    private float screenZoom;
-
-    @Inject(method = "renderBackgroundLayers", at = @At("HEAD"))
-    private void thaumaturgicLegacy$capturePanTravel(GuiGraphics graphics, int mouseX, int mouseY, CallbackInfo ci) {
-        capturedBoundsLeft = guiBoundsLeft;
-        capturedBoundsRight = guiBoundsRight;
-        capturedBoundsTop = guiBoundsTop;
-        capturedBoundsBottom = guiBoundsBottom;
-        capturedZoom = screenZoom;
-    }
 
     @Inject(method = "blitLegacyBackground", at = @At("HEAD"), cancellable = true)
     private static void thaumaturgicLegacy$singleImageBackground(
@@ -93,73 +84,87 @@ public abstract class ThaumonomiconBackgroundMixin {
             loggedActive = true;
             LOG.info("Thaumaturgic Legacy single-image category background rendering active (mixin applied)");
         }
-        if (w <= 0 || h <= 0) {
-            ci.cancel();
-            return;
-        }
+        int[] dims = dimensions(texture, size);
+        int texW = dims[0];
+        int texH = dims[1];
 
-        // Window in 256-normalized source space: fixed area ratio, aspect
-        // matched to the destination rectangle (no distortion).
-        float destAspect = (float) w / (float) h;
-        float windowW = 256.0F * (float) Math.sqrt(WINDOW_AREA_RATIO * destAspect);
-        float windowH = 256.0F * (float) Math.sqrt(WINDOW_AREA_RATIO / destAspect);
-        if (windowW > 256.0F) {
-            windowW = 256.0F;
-            windowH = WINDOW_AREA_RATIO * 256.0F;
-        } else if (windowH > 256.0F) {
-            windowH = 256.0F;
-            windowW = WINDOW_AREA_RATIO * 256.0F;
-        }
+        // The caller passes canvas geometry pre-multiplied by screenZoom
+        // under a 1/screenZoom pose scale, and the canvas is
+        // (guiScaledWidth - 28) GUI px wide, so recover the zoom to express
+        // TC4's 512 GUI px in blit coordinates.
+        int guiWidth = Minecraft.getInstance().getWindow().getGuiScaledWidth();
+        float zoom = guiWidth > 28 ? (float) w / (float) (guiWidth - 28) : 1.0F;
+        zoom = clamp(zoom, 0.5F, 4.0F);
 
-        // Recover the raw pan from the call-site divisor (main: pan/2 with
-        // textureSpace 1024, overlay: pan/1.5 with textureSpace 512), then
-        // normalize by the guiBounds travel with the zoom divided back out.
-        float panX = offsetU * (size == 512 ? 1.5F : 2.0F);
-        float panY = offsetV * (size == 512 ? 1.5F : 2.0F);
-        float fractionX = panFraction(panX, capturedBoundsLeft, capturedBoundsRight);
-        float fractionY = panFraction(panY, capturedBoundsTop, capturedBoundsBottom);
+        int displayW = Math.round(512.0F * zoom);
+        int displayH = Math.round(displayW * (float) texH / (float) texW);
 
-        // Integration adjustment (2026-12-16): clamp u0/v0 so rounding of
-        // the window size cannot push the UV rectangle past the texture
-        // edge (fraction clamping alone leaves ~0.5/256 overshoot at
-        // extreme aspects). This answers the patch's to-record clamp
-        // question: yes, needed.
-        float u0 = clamp(fractionX * (256.0F - windowW), 0.0F,
-                256.0F - Math.max(1, Math.round(windowW)));
-        float v0 = clamp(fractionY * (256.0F - windowH), 0.0F,
-                256.0F - Math.max(1, Math.round(windowH)));
+        // TC4 pan: u in [0,144] / v in [0,158] of 256 UV space moves the
+        // window 288 / 316 GUI px across the 512 GUI px image. Centered,
+        // the image shifts by half that amplitude either way. offsetU/V
+        // are half the clamped scroll position; /600 is the same scroll
+        // normalization the previous parallax used, clamped to [-1,1].
+        float panX = -clamp(offsetU / 600.0F, -1.0F, 1.0F) * 144.0F * zoom;
+        float panY = -clamp(offsetV / 600.0F, -1.0F, 1.0F) * 158.0F * zoom;
+
+        int drawX = x + Math.round((w - displayW) / 2.0F + panX);
+        int drawY = y + Math.round((h - displayH) / 2.0F + panY);
 
         RenderSystem.enableBlend();
-        graphics.blit(
-                texture,
-                x,
-                y,
-                w,
-                h,
-                u0,
-                v0,
-                Math.max(1, Math.round(windowW)),
-                Math.max(1, Math.round(windowH)),
-                256,
-                256);
+        if (size == 1024) {
+            tileNativeBackground(graphics, x, y, w, h, offsetU, offsetV);
+        }
+        graphics.blit(texture, drawX, drawY, displayW, displayH, 0.0F, 0.0F, texW, texH, texW, texH);
         ci.cancel();
     }
 
     /**
-     * Pan position as a fraction of the guiBounds travel. Pan is clamped
-     * by the screen to [boundMin*zoom, boundMax*zoom-1]; dividing the zoom
-     * back out maps it onto [boundMin, boundMax]. Travel of zero or less
-     * (category fits on screen) or an uncaptured zoom centers the window.
+     * Tiles the native background over the whole canvas replicating
+     * Thaumaturge's blitLegacyBackground math for size 1024 verbatim:
+     * texture-space scale 256/1024, offsets wrapped into [0,256) and
+     * divided by that scale, blit region ceil(w/scale) x ceil(h/scale)
+     * of a 1024x1024 texture space.
      */
-    private static float panFraction(float pan, int boundMin, int boundMax) {
-        int travel = boundMax - boundMin;
-        if (travel <= 0 || capturedZoom <= 0.0F) {
-            return 0.5F;
-        }
-        return clamp((pan / capturedZoom - boundMin) / travel, 0.0F, 1.0F);
+    private static void tileNativeBackground(
+            GuiGraphics graphics, int x, int y, int w, int h, float offsetU, float offsetV) {
+        float scale = 256.0F / 1024.0F;
+        float u = positiveModulo(offsetU, 256.0F) / scale;
+        float v = positiveModulo(offsetV, 256.0F) / scale;
+        int regionW = (int) Math.ceil(w / scale);
+        int regionH = (int) Math.ceil(h / scale);
+        graphics.blit(NATIVE_BACKGROUND, x, y, w, h, u, v, regionW, regionH, 1024, 1024);
+    }
+
+    private static float positiveModulo(float value, float divisor) {
+        float result = value % divisor;
+        return result < 0.0F ? result + divisor : result;
     }
 
     private static float clamp(float value, float min, float max) {
         return Math.max(min, Math.min(max, value));
+    }
+
+    /** Actual PNG dimensions of a generated background, cached; square fallback. */
+    private static int[] dimensions(ResourceLocation texture, int size) {
+        return DIMENSIONS.computeIfAbsent(texture, id -> {
+            try {
+                var resource = Minecraft.getInstance().getResourceManager().getResource(id);
+                if (resource.isPresent()) {
+                    try (InputStream in = resource.get().open()) {
+                        byte[] header = in.readNBytes(24);
+                        if (header.length == 24) {
+                            int width = ((header[16] & 0xFF) << 24) | ((header[17] & 0xFF) << 16)
+                                    | ((header[18] & 0xFF) << 8) | (header[19] & 0xFF);
+                            int height = ((header[20] & 0xFF) << 24) | ((header[21] & 0xFF) << 16)
+                                    | ((header[22] & 0xFF) << 8) | (header[23] & 0xFF);
+                            if (width > 0 && height > 0) return new int[] {width, height};
+                        }
+                    }
+                }
+            } catch (Exception e) {
+                LOG.warn("Could not read background dimensions for {}; assuming {}x{}", id, size, size, e);
+            }
+            return new int[] {size, size};
+        });
     }
 }
