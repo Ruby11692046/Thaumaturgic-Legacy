@@ -184,6 +184,9 @@ public final class ThaumaturgicLegacyMod {
 
     private void onPlayerLogin(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.getEntity() instanceof net.minecraft.server.level.ServerPlayer player) {
+            // Retry in case TC4's proxy was not reachable at harvest time;
+            // idempotent once installed.
+            Tc4StateOverride.install();
             Tc4Handler.syncResearch(player);
             Tc6Handler.syncResearch(player);
         }
