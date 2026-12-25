@@ -1937,6 +1937,26 @@ final class Converter {
         }
     }
 
+    /**
+     * Every registered entity type that is the same creature as {@code entityId}
+     * under another namespace: the thaumaturge same-path equivalent, the
+     * thaumcraft (TC4) id, and the resolved id itself, deduplicated. Same
+     * candidate set as Converter6.registerScannedEntity.
+     */
+    private static List<ResourceLocation> entityEquivalents(ResourceLocation entityId) {
+        List<ResourceLocation> equivalents = new ArrayList<>();
+        for (ResourceLocation candidate : List.of(
+                ResourceLocation.fromNamespaceAndPath("thaumaturge", entityId.getPath()),
+                ResourceLocation.fromNamespaceAndPath("thaumcraft", entityId.getPath()),
+                entityId)) {
+            if (BuiltInRegistries.ENTITY_TYPE.containsKey(candidate) && !equivalents.contains(candidate)) {
+                equivalents.add(candidate);
+            }
+        }
+        if (equivalents.isEmpty()) equivalents.add(entityId);
+        return equivalents;
+    }
+
     private void convertDataMaps() {
         Map<String, Object> itemValues = new TreeMap<>();
         Map<String, Object> entityValues = new TreeMap<>();
@@ -1953,7 +1973,15 @@ final class Converter {
                 continue;
             }
             List<Object> aspects = aspectJsonList(tags.aspects());
-            if (!aspects.isEmpty()) entityValues.put(entityId.toString(), aspects);
+            if (!aspects.isEmpty()) {
+                // Mirror onto every equivalent entity (thaumaturge same-path
+                // included), like the TC6 half: the Thaumaturge-native
+                // equivalent is the one players actually meet, and it must
+                // carry the TC4 aspects too.
+                for (ResourceLocation equivalent : entityEquivalents(entityId)) {
+                    entityValues.put(equivalent.toString(), aspects);
+                }
+            }
             String key = "thaumaturge:scanned/entity/" + entityId.getNamespace() + "/" + entityId.getPath();
             scannedEntries.putIfAbsent(key, new ScannedEntry(entityIcon(entityId),
                     BuiltInRegistries.ENTITY_TYPE.get(entityId).getDescriptionId()));
@@ -2014,7 +2042,17 @@ final class Converter {
                 putServer("data/" + Mappings.NS + "/thaumaturge/scan/item/" + parts[2] + "/" + parts[3] + ".json", scan);
             } else if (parts.length == 4 && parts[1].equals("entity")) {
                 ResourceLocation entityId = ResourceLocation.fromNamespaceAndPath(parts[2], parts[3]);
-                scan.put("entities", List.of(entityId.toString()));
+                // The scanned key stays on the resolved (TC4-namespace) id so
+                // existing progress and required_research references keep
+                // working, but the scan definition lists every equivalent
+                // entity: scanning the thaumaturge same-path equivalent
+                // completes the TC4 key as well (TC6 registerScannedEntity
+                // lists the same equivalents under its thaumaturge key).
+                List<Object> entities = new ArrayList<>();
+                for (ResourceLocation equivalent : entityEquivalents(entityId)) {
+                    entities.add(equivalent.toString());
+                }
+                scan.put("entities", entities);
                 putServer("data/" + Mappings.NS + "/thaumaturge/scan/entity/" + parts[2] + "/" + parts[3] + ".json", scan);
             }
         }
