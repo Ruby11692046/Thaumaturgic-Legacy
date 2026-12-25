@@ -224,6 +224,7 @@ public final class ThaumaturgicLegacyMod {
                 replacements.add(part);
                 removals.add(stack);
             } else if (Mappings.isCoreMappedForDisplay(id) || Mappings6.isCoreMapped6(id)
+                    || path.equals("trunkspawner")
                     || (plainThaumcraft && (path.equals("thaumonomicon") || path.equals("research_table")))) {
                 removals.add(stack);
             }
@@ -237,6 +238,43 @@ public final class ThaumaturgicLegacyMod {
             } catch (IllegalArgumentException ignored) {
                 // duplicate entry already present
             }
+        }
+        acceptBridgeItems(event);
+    }
+
+    /**
+     * Bridge items with no Thaumaturge equivalent tab home: Bow of Bone and the
+     * six primal arrows (combat) and the Traveling Trunk spawner
+     * (tools_and_utilities, same tab as the thaumostatic girdle). Their legacy
+     * entries are removed above (core-mapped bow/arrows, explicit trunkspawner),
+     * so accepting the bridge items here keeps exactly one creative entry each.
+     * Only items actually registered are accepted (bow/arrows exist only when
+     * TC4 is present), and a duplicate already in the tab is ignored.
+     */
+    private static void acceptBridgeItems(BuildCreativeModeTabContentsEvent event) {
+        if (!Harvester.thaumcraftPresent) return;
+        ResourceLocation tab = event.getTabKey().location();
+        List<String> paths;
+        if (tab.equals(ResourceLocation.withDefaultNamespace("combat"))) {
+            paths = List.of("bow_of_bone", "primal_arrow_aer", "primal_arrow_ignis",
+                    "primal_arrow_aqua", "primal_arrow_terra", "primal_arrow_ordo",
+                    "primal_arrow_perditio");
+        } else if (tab.equals(ResourceLocation.withDefaultNamespace("tools_and_utilities"))) {
+            paths = List.of("trunk_spawner");
+        } else {
+            return;
+        }
+        for (String path : paths) {
+            BuiltInRegistries.ITEM
+                    .getOptional(ResourceLocation.fromNamespaceAndPath(MOD_ID, path))
+                    .ifPresent(item -> {
+                        try {
+                            event.accept(new net.minecraft.world.item.ItemStack(item),
+                                    CreativeModeTab.TabVisibility.PARENT_AND_SEARCH_TABS);
+                        } catch (IllegalArgumentException ignored) {
+                            // duplicate entry already present
+                        }
+                    });
         }
     }
 
