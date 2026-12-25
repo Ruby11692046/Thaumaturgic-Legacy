@@ -823,19 +823,71 @@ final class Converter6 {
     }
 
     private String registerScannedEntity(ResourceLocation entityId) {
+        return registerScannedEntity(entityId, false);
+    }
+
+    /**
+     * Registers a scanned-entity key and its generated scan file. With
+     * {@code inherited} (TC6 {@code ScanEntity.inheritedClasses}) the entity
+     * list also enumerates every registered entity type whose class is a
+     * strict subclass of a base candidate's class, mirroring the original
+     * {@code entityClass.isAssignableFrom(target.getClass())} check in the
+     * exact-id form Thaumaturge scan files express. Strict subclass only:
+     * types sharing the exact base class (e.g. LC-synthesized legacy entities
+     * behind one wrapper class) are not swept in, since class identity alone
+     * cannot tell them apart. Without {@code inherited} the list is exactly
+     * the thaumaturge/thaumcraft/original ids, as before. Re-registration
+     * merges into any existing list instead of overwriting it, so an
+     * inherited registration is never shrunk by a later exact one (or the
+     * reverse).
+     */
+    private String registerScannedEntity(ResourceLocation entityId, boolean inherited) {
         ResourceLocation thaumaturgeEq = ResourceLocation.fromNamespaceAndPath("thaumaturge", entityId.getPath());
         ResourceLocation keyEntity = BuiltInRegistries.ENTITY_TYPE.containsKey(thaumaturgeEq) ? thaumaturgeEq : entityId;
         String key = "thaumaturge:scanned/entity/" + keyEntity.getNamespace() + "/" + keyEntity.getPath();
         List<Object> entities = new ArrayList<>();
+        List<ResourceLocation> bases = new ArrayList<>();
         for (ResourceLocation candidate : List.of(thaumaturgeEq,
                 ResourceLocation.fromNamespaceAndPath("thaumcraft", entityId.getPath()), entityId)) {
             if (BuiltInRegistries.ENTITY_TYPE.containsKey(candidate) && !entities.contains(candidate.toString())) {
                 entities.add(candidate.toString());
+                bases.add(candidate);
+            }
+        }
+        if (inherited) {
+            java.util.TreeSet<String> subclasses = new java.util.TreeSet<>();
+            for (ResourceLocation base : bases) {
+                Class<?> baseClass = BuiltInRegistries.ENTITY_TYPE.get(base).getBaseClass();
+                if (baseClass == null) continue;
+                for (var entry : BuiltInRegistries.ENTITY_TYPE.entrySet()) {
+                    Class<?> candidateClass = entry.getValue().getBaseClass();
+                    if (candidateClass != null && candidateClass != baseClass
+                            && baseClass.isAssignableFrom(candidateClass)) {
+                        subclasses.add(entry.getKey().location().toString());
+                    }
+                }
+            }
+            for (String subclass : subclasses) {
+                if (!entities.contains(subclass)) entities.add(subclass);
+            }
+            if (!subclasses.isEmpty()) {
+                LOG.info("TC6 inherited entity scan {}: enumerated {} subclass entity types {}",
+                        key, subclasses.size(), subclasses);
             }
         }
         scannedEntries.putIfAbsent(key, new ScannedInfo(entityIcon(keyEntity),
                 BuiltInRegistries.ENTITY_TYPE.get(keyEntity).getDescriptionId()));
-        scanFiles.computeIfAbsent(key, k -> Json.obj("key", key)).put("entities", entities);
+        Map<String, Object> scan = scanFiles.computeIfAbsent(key, k -> Json.obj("key", key));
+        Object existing = scan.get("entities");
+        if (existing instanceof List<?> existingList) {
+            List<Object> merged = new ArrayList<>(existingList);
+            for (Object entity : entities) {
+                if (!merged.contains(entity)) merged.add(entity);
+            }
+            scan.put("entities", merged);
+        } else {
+            scan.put("entities", entities);
+        }
         return key;
     }
 
@@ -1054,7 +1106,7 @@ final class Converter6 {
                     scanSkipReasons.add("entity scan " + scan.researchKey() + ": class " + scan.entityClass() + " did not resolve");
                     return null;
                 }
-                return registerScannedEntity(id);
+                return registerScannedEntity(id, scan.inherited());
             }
             case "block" -> {
                 String key = null;
