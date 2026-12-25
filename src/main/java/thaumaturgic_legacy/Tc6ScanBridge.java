@@ -4,7 +4,9 @@ import com.leclowndu93150.thaumaturge.api.research.scan.IScannable;
 import com.leclowndu93150.thaumaturge.api.research.scan.ScanTarget;
 import com.leclowndu93150.thaumaturge.api.research.scan.ScannedBlock;
 import com.leclowndu93150.thaumaturge.api.research.scan.ScanningManager;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -32,6 +34,10 @@ final class Tc6ScanBridge implements IScannable {
     private static Map<ResourceLocation, String> itemIndex;
     private static Map<ResourceLocation, String> entityIndex;
     private static Map<ResourceLocation, String> blockIndex;
+    private static List<InheritedEntityScan> inheritedEntityScans;
+
+    /** TC6 ScanEntity with inheritedClasses: matches subclass creatures at scan time. */
+    private record InheritedEntityScan(Class<?> baseClass, String key) {}
 
     static synchronized void register() {
         if (registered) return;
@@ -45,6 +51,7 @@ final class Tc6ScanBridge implements IScannable {
         itemIndex = new HashMap<>();
         entityIndex = new HashMap<>();
         blockIndex = new HashMap<>();
+        inheritedEntityScans = new ArrayList<>();
         for (Tc6.Scan6 scan : Harvester6.model.scans()) {
             String key = scan.researchKey();
             if (key == null) continue;
@@ -65,6 +72,7 @@ final class Tc6ScanBridge implements IScannable {
                     for (ResourceLocation id : BuiltInRegistries.ENTITY_TYPE.keySet()) {
                         if (id.getPath().equals(path)) entityIndex.putIfAbsent(id, key);
                     }
+                    if (scan.inherited()) registerInheritedEntityScan(path, key);
                 }
                 case "block" -> {
                     for (String blockId : scan.blockIds()) {
@@ -85,6 +93,39 @@ final class Tc6ScanBridge implements IScannable {
         }
     }
 
+    /**
+     * Adds a scan-time subclass matcher for an inherited TC6 ScanEntity,
+     * mirroring the original {@code entityClass.isAssignableFrom(...)} check
+     * against the creature's actual class. A base class shared with entity
+     * types of a different path (e.g. one LC wrapper class behind many
+     * legacy entities) is refused: class identity alone cannot distinguish
+     * those types, and matching it would fire for every wrapped creature.
+     * Same-path equivalents (thaumaturge/thaumcraft/original) may share.
+     */
+    private static void registerInheritedEntityScan(String path, String key) {
+        for (var entry : BuiltInRegistries.ENTITY_TYPE.entrySet()) {
+            if (!entry.getKey().location().getPath().equals(path)) continue;
+            Class<?> baseClass = entry.getValue().getBaseClass();
+            if (baseClass == null) continue;
+            boolean shared = false;
+            for (var other : BuiltInRegistries.ENTITY_TYPE.entrySet()) {
+                if (!other.getKey().location().getPath().equals(path)
+                        && other.getValue().getBaseClass() == baseClass) {
+                    shared = true;
+                    break;
+                }
+            }
+            if (shared) {
+                LOG.info("TC6 inherited entity scan {} ({}): base class {} is shared with "
+                        + "other entity types; scan-time subclass matching skipped",
+                        key, path, baseClass.getName());
+                continue;
+            }
+            InheritedEntityScan matcher = new InheritedEntityScan(baseClass, key);
+            if (!inheritedEntityScans.contains(matcher)) inheritedEntityScans.add(matcher);
+        }
+    }
+
     private String claimKey(Player player, ScanTarget target) {
         if (!(player instanceof ServerPlayer server)) return null;
         buildIndex();
@@ -98,6 +139,11 @@ final class Tc6ScanBridge implements IScannable {
         if (creature != null) {
             String key = entityIndex.get(BuiltInRegistries.ENTITY_TYPE.getKey(creature.getType()));
             if (key != null) return key;
+            for (InheritedEntityScan inherited : inheritedEntityScans) {
+                if (inherited.baseClass().isAssignableFrom(creature.getClass())) {
+                    return inherited.key();
+                }
+            }
         }
         if (target instanceof ScannedBlock block) {
             BlockState state = server.level().getBlockState(block.pos());
