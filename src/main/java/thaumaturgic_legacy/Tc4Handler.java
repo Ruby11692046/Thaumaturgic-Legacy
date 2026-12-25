@@ -34,8 +34,10 @@ import org.slf4j.LoggerFactory;
  * wand vis payment, object aspects, warp and research queries route to
  * Thaumaturge-backed logic where the bridge owns the modern equivalent, and
  * delegate to TC4's original handler otherwise (genuine legacy wand stacks
- * keep working in TC4 systems). Research completion is synced both ways:
- * lazily inside {@code isResearchComplete} and by a login reconcile.
+ * keep working in TC4 systems). Research progress is not synced: Thaumaturge
+ * is the single authority, TC4-side state is overridden by
+ * {@link Tc4StateOverride} (layer A), and the queries below answer from the
+ * modern side only whenever a server player is resolvable.
  */
 final class Tc4Handler {
     private static final Logger LOG = LoggerFactory.getLogger("ThaumaturgicLegacy");
@@ -112,7 +114,7 @@ final class Tc4Handler {
         return player != null && player.mcc$player() instanceof ServerPlayer server ? server : null;
     }
 
-    private static ServerPlayer serverPlayer(String username) {
+    static ServerPlayer serverPlayer(String username) {
         var server = ServerLifecycleHooks.getCurrentServer();
         if (server == null || username == null) return null;
         ServerPlayer player = server.getPlayerList().getPlayerByName(username);
@@ -226,17 +228,16 @@ final class Tc4Handler {
     }
 
     private static boolean isResearchComplete(String username, String key, Method method, Object[] args) throws Throwable {
-        boolean legacy = (Boolean) delegate(method, args);
         ServerPlayer server = serverPlayer(username);
-        ResourceLocation id = Mappings.resolveResearch(key);
-        if (server == null || id == null) return legacy;
-        boolean modern = PlayerResearchAccess.of(server).hasCompleted(id);
-        if (modern && !legacy) {
-            Tc4.completeResearch(username, key);
-            return true;
+        if (server == null) {
+            // No server player (dedicated client): keep TC4's own answer for
+            // display; progress authority only exists server-side.
+            return (Boolean) delegate(method, args);
         }
-        if (legacy && !modern) return mirrorLegacyCompletion(server, key, id);
-        return modern;
+        ResourceLocation id = Mappings.resolveResearch(key);
+        if (id == null) return false;
+        var research = PlayerResearchAccess.of(server);
+        return research != null && research.hasCompleted(id);
     }
 
     /**
@@ -250,7 +251,7 @@ final class Tc4Handler {
      *
      * @return true when the entry is (now) completed on the modern side
      */
-    private static boolean mirrorLegacyCompletion(ServerPlayer player, String key, ResourceLocation id) {
+    static boolean mirrorLegacyCompletion(ServerPlayer player, String key, ResourceLocation id) {
         if (PlayerResearchAccess.of(player).hasCompleted(id)) return true;
         if (AutoUnlockGates.isAutoUnlockKey(key)
                 && !AutoUnlockGates.prerequisitesSatisfied(player, id)) {
@@ -260,27 +261,27 @@ final class Tc4Handler {
     }
 
     private static boolean hasDiscoveredAspect(String username, Object aspect, Method method, Object[] args) throws Throwable {
-        boolean legacy = (Boolean) delegate(method, args);
         ServerPlayer server = serverPlayer(username);
         String tag = Tc4.aspectTag(aspect);
-        if (server == null || tag == null) return legacy;
+        if (server == null || tag == null) return (Boolean) delegate(method, args);
         Holder<IAspect> holder = Mappings.holder(aspectRegistry(server), tag);
-        return legacy || (holder != null && AspectPoolAccess.isDiscovered(server, holder));
+        return holder != null && AspectPoolAccess.isDiscovered(server, holder);
     }
 
     private static Object getDiscoveredAspects(String username, Method method, Object[] args) throws Throwable {
-        Map<String, Integer> merged = new LinkedHashMap<>(Tc4.aspectMap(delegate(method, args)));
         ServerPlayer server = serverPlayer(username);
+        if (server == null) return delegate(method, args);
+        Map<String, Integer> modern = new LinkedHashMap<>();
         Registry<IAspect> registry = aspectRegistry(server);
-        if (server != null && registry != null) {
+        if (registry != null) {
             for (Holder.Reference<IAspect> holder : registry.holders().toList()) {
                 if (AspectPoolAccess.isDiscovered(server, holder)) {
                     String tag = Mappings.tc4Tag(holder.key().location());
-                    if (tag != null) merged.putIfAbsent(tag, 1);
+                    if (tag != null) modern.put(tag, Math.max(1, AspectPoolAccess.amount(server, holder)));
                 }
             }
         }
-        return legacyAspectList(merged);
+        return legacyAspectList(modern);
     }
 
     private static void addWarp(EntityPlayer player, int amount, WarpType type) {
@@ -290,39 +291,20 @@ final class Tc4Handler {
 
     // ---------------------------------------------------------------- research sync
 
-    /** Reconciles research completion both ways for a player (login + command). */
+    /**
+     * Login/command reconcile, reduced to native auto-completions. The former
+     * bidirectional research sync is abolished (design section 2): TC4-side
+     * completions convert at write time through {@link Tc4StateOverride}'s
+     * maps (autoUnlock gating included, re-attempted by TC4's playerLoad on
+     * every login), and TC4-side reads answer from Thaumaturge, so neither
+     * direction needs a reconcile pass. Native entries with no legacy key
+     * (base_infusion) still complete from their trigger entries here.
+     */
     static void syncResearch(ServerPlayer player) {
-        if (player == null || !installed) return;
-        String username = player.getGameProfile().getName();
-        var knowledge = PlayerResearchAccess.of(player);
-        // Legacy-to-modern: complete exactly the legacy-completed entries,
-        // never their ancestors. AutoUnlock entries complete in chains (an
-        // autounlock parent satisfies an autounlock child), so iterate until
-        // a pass makes no progress.
-        List<String> legacyKeys = Tc4.researchForPlayer(username);
+        if (player == null) return;
         boolean progressed = true;
         while (progressed) {
-            progressed = false;
-            for (String key : legacyKeys) {
-                ResourceLocation id = Mappings.resolveResearch(key);
-                if (id == null || knowledge.hasCompleted(id)) continue;
-                if (mirrorLegacyCompletion(player, key, id)) progressed = true;
-            }
-            // Native entries with no legacy key to mirror (base_infusion)
-            // complete from their trigger entries; inside the fixpoint
-            // loop so a completion here can satisfy gated autounlock
-            // children mirrored on the next pass, and vice versa.
-            if (AutoUnlockGates.applyNativeAutoCompletions(player)) progressed = true;
-        }
-        for (Map.Entry<String, ResourceLocation> e : Mappings.RESEARCH_MAP.entrySet()) {
-            if (knowledge.hasCompleted(e.getValue()) && !Tc4.isResearchComplete(username, e.getKey())) {
-                Tc4.completeResearch(username, e.getKey());
-            }
-        }
-        for (Map.Entry<String, ResourceLocation> e : Mappings.GENERATED_IDS.entrySet()) {
-            if (knowledge.hasCompleted(e.getValue()) && !Tc4.isResearchComplete(username, e.getKey())) {
-                Tc4.completeResearch(username, e.getKey());
-            }
+            progressed = AutoUnlockGates.applyNativeAutoCompletions(player);
         }
     }
 }

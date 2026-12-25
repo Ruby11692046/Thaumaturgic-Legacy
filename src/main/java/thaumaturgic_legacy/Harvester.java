@@ -132,6 +132,11 @@ public final class Harvester implements LegacyAddon {
             } catch (Throwable t) {
                 LOG.error("TC4 handler install failed; continuing", t);
             }
+            try {
+                Tc4StateOverride.install();
+            } catch (Throwable t) {
+                LOG.error("TC4 layer A state override install failed; continuing", t);
+            }
             LOG.info("Thaumcraft 4 conversion complete: {}", result.summary());
         } catch (Throwable t) {
             LOG.error("Thaumcraft 4 conversion failed", t);
