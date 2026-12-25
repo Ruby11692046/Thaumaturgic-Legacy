@@ -1471,7 +1471,10 @@ final class Converter {
 
         int[] shift = categoryShifts == null ? new int[] {0, 0}
                 : categoryShifts.getOrDefault(category.toString(), new int[] {0, 0});
-        int[] cell = placeCell(category, item.column() + shift[0], item.row() + shift[1]);
+        int[] override = golemancyLayoutCell(category, path);
+        int[] cell = override != null
+                ? placeCell(category, override[0], override[1])
+                : placeCell(category, item.column() + shift[0], item.row() + shift[1]);
         json.put("column", cell[0]);
         json.put("row", cell[1]);
 
@@ -1765,6 +1768,36 @@ final class Converter {
             LOG.warn("Could not crop vanilla texture {} for an icon", texturePath, e);
             return null;
         }
+    }
+
+    /**
+     * Display layout for the TC4 entries merged into the native
+     * thaumaturge:golemancy tab. Their raw TC4 coordinates were designed
+     * for the TC4-only tab, so in the merged tab they landed scattered
+     * between the native seal/material entries (and the tiny golem
+     * accessories far south-east at row 11), making the wiring hard to
+     * read. The research tree (parents/siblings) is unchanged; only the
+     * display cell moves. The TC4 additions form a band south of the
+     * native tree (native rows end at 8): animation cores under their
+     * seal parents in the west (corealchemy below its parent coreliquid),
+     * golem materials in a row in the east, and the tiny accessories in
+     * a row below the materials. Returns null for every other entry.
+     */
+    private static int[] golemancyLayoutCell(ResourceLocation category, String path) {
+        if (!category.toString().equals("thaumaturge:golemancy")) return null;
+        return switch (path) {
+            case "coreliquid" -> new int[] {-7, 10};
+            case "corealchemy" -> new int[] {-7, 12};
+            case "corefishing" -> new int[] {-4, 10};
+            case "golemstraw" -> new int[] {0, 10};
+            case "golemflesh" -> new int[] {2, 10};
+            case "golemtallow" -> new int[] {4, 10};
+            case "golemstone" -> new int[] {6, 10};
+            case "tinydart" -> new int[] {0, 12};
+            case "tinyarmor" -> new int[] {2, 12};
+            case "tinyhammer" -> new int[] {4, 12};
+            default -> null;
+        };
     }
 
     private int[] placeCell(ResourceLocation category, int column, int row) {
