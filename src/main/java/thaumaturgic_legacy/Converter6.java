@@ -1155,11 +1155,18 @@ final class Converter6 {
 
     private List<Object> aspectJsonList(List<Tc6.AspectAmount> aspects) {
         List<Object> out = new ArrayList<>();
+        if (aspects == null) return out;
+        // Merge by resolved id so duplicate/case-variant tags never emit
+        // duplicate aspect ids (same contract as Converter.aspectJsonList).
+        Map<String, Integer> merged = new LinkedHashMap<>();
         for (Tc6.AspectAmount amount : aspects) {
             ResourceLocation id = Mappings6.aspectId6(amount.tag());
             if (id != null && amount.amount() > 0) {
-                out.add(Json.obj("aspect", id.toString(), "amount", amount.amount()));
+                merged.merge(id.toString(), amount.amount(), Integer::sum);
             }
+        }
+        for (Map.Entry<String, Integer> e : merged.entrySet()) {
+            out.add(Json.obj("aspect", e.getKey(), "amount", e.getValue()));
         }
         return out;
     }

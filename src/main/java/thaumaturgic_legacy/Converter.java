@@ -386,10 +386,16 @@ final class Converter {
     private List<Object> aspectJsonList(Map<String, Integer> aspects) {
         List<Object> out = new ArrayList<>();
         if (aspects == null) return out;
+        // Merge by resolved id (case/whitespace variants and tutamen/praemunio
+        // can collide) so the emitted list never carries duplicate aspect ids.
+        Map<String, Integer> merged = new LinkedHashMap<>();
         for (Map.Entry<String, Integer> e : aspects.entrySet()) {
             ResourceLocation id = Mappings.aspectId(e.getKey());
-            if (id == null || e.getValue() <= 0) continue;
-            out.add(Json.obj("aspect", id.toString(), "amount", e.getValue()));
+            if (id == null || e.getValue() == null || e.getValue() <= 0) continue;
+            merged.merge(id.toString(), e.getValue(), Integer::sum);
+        }
+        for (Map.Entry<String, Integer> e : merged.entrySet()) {
+            out.add(Json.obj("aspect", e.getKey(), "amount", e.getValue()));
         }
         return out;
     }
