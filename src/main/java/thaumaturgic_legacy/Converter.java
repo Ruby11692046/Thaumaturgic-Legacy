@@ -88,6 +88,8 @@ final class Converter {
     private final Map<String, Integer> legacyByTab = new TreeMap<>();
     private final Map<String, Integer> generatedByCategory = new TreeMap<>();
     private final List<String> uncategorizedKeys = new ArrayList<>();
+    /** Parent edges dropped to break research parent cycles: "entryKey|parentId". */
+    private final Set<String> droppedParentEdges = new HashSet<>();
 
     private record ScannedEntry(String icon, String titleKey) {}
 
@@ -281,6 +283,14 @@ final class Converter {
     private void assignEntryIds() {
         Set<String> used = new HashSet<>();
         for (Tc4.ResearchDto item : model.entries) {
+            if (Mappings.GENERATED_IDS.containsKey(item.key())) {
+                // Same research key harvested in multiple categories: the
+                // later entry overwrites the id mapping (behaviour
+                // unchanged), but make the collision visible.
+                Mappings.logOnce("dupEntryKey:" + item.key(),
+                        "TC4 research key {} harvested more than once; generated id mapping overwritten",
+                        item.key());
+            }
             String path = entryPath(item);
             String unique = path;
             int n = 2;
@@ -289,12 +299,24 @@ final class Converter {
         }
     }
 
+    private final Map<String, String> categoryTabById = new HashMap<>();
+
     private ResourceLocation categoryId(String tab) {
         if (tab == null || tab.isBlank()) {
             return ResourceLocation.fromNamespaceAndPath(Mappings.NS, "uncategorized");
         }
         ResourceLocation core = Mappings.coreCategory(tab);
-        return core != null ? core : ResourceLocation.fromNamespaceAndPath(Mappings.NS, Mappings.snake(tab));
+        if (core != null) return core;
+        ResourceLocation id = ResourceLocation.fromNamespaceAndPath(Mappings.NS, Mappings.snake(tab));
+        String previous = categoryTabById.putIfAbsent(id.toString(), tab);
+        if (previous != null && !previous.equals(tab)) {
+            // Distinct tabs collapsing onto one category id (behaviour
+            // unchanged); warn so the fusion is not silent.
+            Mappings.logOnce("categoryCollision:" + id,
+                    "TC4 tabs {} and {} both map to category {}; categories are fused",
+                    previous, tab, id);
+        }
+        return id;
     }
 
     /** Canonical tab for an entry: the tab whose research list contains it. */
@@ -364,10 +386,16 @@ final class Converter {
     private List<Object> aspectJsonList(Map<String, Integer> aspects) {
         List<Object> out = new ArrayList<>();
         if (aspects == null) return out;
+        // Merge by resolved id (case/whitespace variants and tutamen/praemunio
+        // can collide) so the emitted list never carries duplicate aspect ids.
+        Map<String, Integer> merged = new LinkedHashMap<>();
         for (Map.Entry<String, Integer> e : aspects.entrySet()) {
             ResourceLocation id = Mappings.aspectId(e.getKey());
-            if (id == null || e.getValue() <= 0) continue;
-            out.add(Json.obj("aspect", id.toString(), "amount", e.getValue()));
+            if (id == null || e.getValue() == null || e.getValue() <= 0) continue;
+            merged.merge(id.toString(), e.getValue(), Integer::sum);
+        }
+        for (Map.Entry<String, Integer> e : merged.entrySet()) {
+            out.add(Json.obj("aspect", e.getKey(), "amount", e.getValue()));
         }
         return out;
     }
@@ -476,6 +504,15 @@ final class Converter {
                 Object cell = index < input.length ? input[index] : null;
                 Object ingredient = ingredient(cell);
                 if (ingredient == null) {
+                    // A non-empty cell that fails to resolve must not become
+                    // an empty slot: that would emit a cheaper recipe than
+                    // the original. Skip the override instead (mirrors the
+                    // shapeless/crucible/infusion all-or-nothing handling).
+                    if (cell != null) {
+                        Mappings.logOnce("vanillaShapedUnresolved:" + cell,
+                                "Vanilla shaped recipe ingredient {} did not resolve; override skipped", cell);
+                        return null;
+                    }
                     row.append(' ');
                     continue;
                 }
@@ -584,22 +621,29 @@ final class Converter {
         Map<String, Object> json = Json.obj("id", id.toString(), "count", modern.getCount());
         Map<String, Object> components = EssentiaItems.tc4ResultComponents(legacy, id);
         if (components == null) {
-            Map<String, Object> customData = legacyCustomData(legacy);
+            Map<String, Object> customData = legacyCustomData(legacy, id);
             if (customData != null) components = Json.obj("minecraft:custom_data", customData);
         }
         if (components != null) json.put("components", components);
         return json;
     }
 
-    /** Legacy stack NBT as a custom_data JSON object, or null when absent/oversized. */
-    private Map<String, Object> legacyCustomData(ItemStack legacy) {
+    /** Legacy stack NBT as a custom_data JSON object, or null when absent/oversized (logged, never silent). */
+    private Map<String, Object> legacyCustomData(ItemStack legacy, ResourceLocation id) {
         try {
             Object tag = legacy.getTagCompound();
             if (tag == null) return null;
             String snbt = String.valueOf(tag);
-            if (snbt.length() > 6000) return null;
-            return NbtJson.snbtToJsonMap(snbt);
+            if (snbt.length() > 6000) {
+                Mappings.logOnce("nbtOversized:" + id,
+                        "Legacy NBT for {} is {} chars (>6000 limit); custom_data dropped from converted result",
+                        id, snbt.length());
+                return null;
+            }
+            return NbtJson.snbtToJsonMap(snbt, id.toString());
         } catch (Throwable t) {
+            Mappings.logOnce("nbtError:" + id,
+                    "Legacy NBT for {} could not be read ({}); custom_data dropped", id, t.toString());
             return null;
         }
     }
@@ -643,24 +687,66 @@ final class Converter {
         return id == null ? null : Json.obj("item", id.toString());
     }
 
+    /** True when the harvested aspect cost has at least one positive amount. */
+    private static boolean hasAspectCost(Map<String, Integer> cost) {
+        if (cost == null) return false;
+        for (Integer amount : cost.values()) {
+            if (amount != null && amount > 0) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Splits an aspect amount into primal components using the harvested
+     * TC4 aspect definitions (mirrors Converter6.primalSplit). A tag with
+     * no harvested two-component definition is kept as-is; the caller
+     * drops non-primal leftovers because the arcane workbench parser
+     * rejects compound crystal aspects.
+     */
+    private void primalSplit(String tag, int amount, Map<String, Integer> out, int depth) {
+        if (amount <= 0 || depth > 8) return;
+        Tc4.AspectDto def = model.aspects.get(tag);
+        if (def == null) def = model.aspects.get(tag.toLowerCase(Locale.ROOT));
+        if (def == null || def.components().size() != 2) {
+            out.merge(tag, amount, Integer::sum);
+            return;
+        }
+        for (String component : def.components()) primalSplit(component, amount, out, depth + 1);
+    }
+
     private void visAndCrystals(Map<String, Object> json, Map<String, Integer> cost) {
         int total = 0;
-        List<Object> crystals = new ArrayList<>();
+        Map<String, Integer> primals = new LinkedHashMap<>();
         if (cost != null) {
             for (Map.Entry<String, Integer> e : cost.entrySet()) {
                 int amount = e.getValue();
                 if (amount <= 0) continue;
                 total += amount;
-                if (Mappings.isPrimal(e.getKey())) {
-                    ResourceLocation id = Mappings.aspectId(e.getKey());
-                    if (id != null) {
-                        Map<String, Object> crystal = Json.obj("aspect", id.toString());
-                        int clamped = Math.min(64, amount);
-                        if (clamped != 1) crystal.put("amount", clamped);
-                        crystals.add(crystal);
-                    }
-                }
+                primalSplit(e.getKey(), amount, primals, 0);
             }
+        }
+        List<Object> crystals = new ArrayList<>();
+        for (Map.Entry<String, Integer> e : primals.entrySet()) {
+            if (!Mappings.isPrimal(e.getKey())) {
+                // No harvested decomposition for this compound aspect; a
+                // compound crystal would fail arcane recipe parsing, so it
+                // is omitted explicitly rather than silently.
+                Mappings.logOnce("crystalCompound:" + e.getKey(),
+                        "Arcane crystal aspect {} has no primal decomposition; omitted from crystals",
+                        e.getKey());
+                continue;
+            }
+            ResourceLocation id = Mappings.aspectId(e.getKey());
+            if (id == null) continue;
+            Map<String, Object> crystal = Json.obj("aspect", id.toString());
+            int amount = e.getValue();
+            int clamped = Math.min(64, amount);
+            if (clamped != amount) {
+                Mappings.logOnce("crystalClamp:" + e.getKey() + ":" + amount,
+                        "Arcane crystal amount {} for {} exceeds 64; clamped to 64", amount, e.getKey());
+            }
+            if (clamped != 1) crystal.put("amount", clamped);
+            crystals.add(crystal);
         }
         json.put("vis", Math.max(1, total));
         json.put("crystals", crystals);
@@ -686,6 +772,15 @@ final class Converter {
                 Object cell = input != null && index < input.length ? input[index] : null;
                 Object ingredient = ingredient(cell);
                 if (ingredient == null) {
+                    // Distinguish a genuinely empty slot from an ingredient
+                    // that failed to resolve (TC6 convertArcaneShaped does
+                    // the same); the latter skips the whole recipe instead
+                    // of emitting it with a missing material.
+                    if (cell != null) {
+                        LOG.info("Shaped arcane recipe {} skipped: ingredient {} did not resolve",
+                                recipe.research(), cell);
+                        return null;
+                    }
                     row.append(' ');
                     continue;
                 }
@@ -703,6 +798,11 @@ final class Converter {
         }
         if (key.isEmpty()) {
             LOG.info("Shaped arcane recipe {} skipped: no ingredients resolved", recipe.research());
+            return null;
+        }
+        if (!hasAspectCost(recipe.aspects())) {
+            LOG.info("Shaped arcane recipe {} skipped: aspect cost is empty (harvest failure?)",
+                    recipe.research());
             return null;
         }
         ResourceLocation id = nextRecipeId("arcane", recipe.research());
@@ -735,6 +835,11 @@ final class Converter {
             ingredients.add(converted);
         }
         if (ingredients.isEmpty()) return null;
+        if (!hasAspectCost(recipe.aspects())) {
+            LOG.info("Shapeless arcane recipe {} skipped: aspect cost is empty (harvest failure?)",
+                    recipe.research());
+            return null;
+        }
         ResourceLocation id = nextRecipeId("arcane", recipe.research());
         Map<String, Object> json = Json.obj(
                 "type", "thaumaturge:arcane_workbench_shapeless",
@@ -756,6 +861,11 @@ final class Converter {
                     recipe.catalyst() == null ? "null" : recipe.catalyst().getClass().getName(),
                     recipe.catalyst() instanceof ItemStack cs
                             ? cs.getItem() + " meta=" + cs.getItemDamage() : recipe.catalyst());
+            return null;
+        }
+        if (!hasAspectCost(recipe.aspects())) {
+            LOG.info("Crucible recipe for {} skipped: aspect cost is empty (harvest failure?)",
+                    recipe.research());
             return null;
         }
         ResourceLocation id = nextRecipeId("crucible", recipe.research());
@@ -1147,6 +1257,7 @@ final class Converter {
 
     private void convertEntries() {
         categoryShifts = categoryShifts();
+        detectParentCycles();
         for (Tc4.ResearchDto item : model.entries) {
             try {
                 convertEntry(item);
@@ -1183,6 +1294,58 @@ final class Converter {
     }
 
     /**
+     * Detects cycles in the generated-entry parent graph (A parent B,
+     * B parent A) and records the back edges in {@link #droppedParentEdges}
+     * so convertEntry can drop exactly those edges with a warning instead
+     * of emitting a cyclic parent graph. Self-parents are handled in
+     * convertEntry; stub-expansion cycles in resolveParents.
+     */
+    private void detectParentCycles() {
+        Map<String, String> keyById = new HashMap<>();
+        for (Map.Entry<String, ResourceLocation> e : Mappings.GENERATED_IDS.entrySet()) {
+            keyById.putIfAbsent(e.getValue().toString(), e.getKey());
+        }
+        Map<String, List<String>> edges = new LinkedHashMap<>();
+        for (Tc4.ResearchDto item : model.entries) {
+            List<String> targets = new ArrayList<>();
+            List<String> raw = new ArrayList<>();
+            if (item.parents() != null) raw.addAll(List.of(item.parents()));
+            if (item.parentsHidden() != null) raw.addAll(List.of(item.parentsHidden()));
+            for (String parent : raw) {
+                for (String resolved : resolveParents(parent, false, new HashSet<>(), 0)) {
+                    String id = resolved.startsWith("~") ? resolved.substring(1) : resolved;
+                    String targetKey = keyById.get(id);
+                    if (targetKey != null && !targetKey.equals(item.key()) && !targets.contains(targetKey)) {
+                        targets.add(targetKey);
+                    }
+                }
+            }
+            edges.put(item.key(), targets);
+        }
+        Map<String, Integer> state = new HashMap<>(); // 1 = on stack, 2 = done
+        for (String key : edges.keySet()) {
+            if (!state.containsKey(key)) visitParentGraph(key, edges, state, keyById);
+        }
+    }
+
+    private void visitParentGraph(String key, Map<String, List<String>> edges,
+                                  Map<String, Integer> state, Map<String, String> keyById) {
+        state.put(key, 1);
+        for (String target : edges.getOrDefault(key, List.of())) {
+            Integer targetState = state.get(target);
+            if (targetState != null && targetState == 1) {
+                ResourceLocation targetId = Mappings.GENERATED_IDS.get(target);
+                if (targetId != null && droppedParentEdges.add(key + "|" + targetId)) {
+                    LOG.warn("TC4 research parent cycle: edge {} -> {} dropped", key, target);
+                }
+            } else if (targetState == null) {
+                visitParentGraph(target, edges, state, keyById);
+            }
+        }
+        state.put(key, 2);
+    }
+
+    /**
      * Rewrites one parent reference to generated parent ids. TC4 stub/virtual
      * parents (compat shims such as WGFAKE*) are replaced by their real
      * equivalent (fake prefix stripped) or by their own parents expanded
@@ -1191,7 +1354,12 @@ final class Converter {
      */
     private List<String> resolveParents(String key, boolean hidden, Set<String> seen, int depth) {
         List<String> out = new ArrayList<>();
-        if (key == null || depth > 8 || !seen.add(key)) return out;
+        if (key == null || depth > 8) return out;
+        if (!seen.add(key)) {
+            Mappings.logOnce("stubCycle:" + key,
+                    "TC4 stub parent expansion revisits {}; cyclic stub edge dropped", key);
+            return out;
+        }
         ResourceLocation id = Mappings.resolveResearch(key);
         if (id != null) {
             out.add((hidden ? "~" : "") + id);
@@ -1261,28 +1429,52 @@ final class Converter {
         json.put("category", category.toString());
         json.put("name", "research." + Mappings.NS + "." + path + ".title");
 
-        List<String> parents = new ArrayList<>();
+        List<String> rawParents = new ArrayList<>();
         if (item.parents() != null) {
-            for (String parent : item.parents()) parents.addAll(resolveParents(parent, false, new HashSet<>(), 0));
+            for (String parent : item.parents()) rawParents.addAll(resolveParents(parent, false, new HashSet<>(), 0));
         }
         if (item.parentsHidden() != null) {
-            for (String parent : item.parentsHidden()) parents.addAll(resolveParents(parent, true, new HashSet<>(), 0));
+            for (String parent : item.parentsHidden()) rawParents.addAll(resolveParents(parent, true, new HashSet<>(), 0));
         }
-        parents = new ArrayList<>(new java.util.LinkedHashSet<>(parents));
+        // Drop self-parents and cycle back-edges; dedupe by id, preferring
+        // the non-hidden form when both are present.
+        Map<String, String> parentById = new LinkedHashMap<>();
+        for (String parent : rawParents) {
+            String parentId = parent.startsWith("~") ? parent.substring(1) : parent;
+            if (parentId.equals(id.toString())) {
+                Mappings.logOnce("selfParent:" + item.key(),
+                        "TC4 entry {} lists itself as a parent; self edge dropped", item.key());
+                continue;
+            }
+            if (droppedParentEdges.contains(item.key() + "|" + parentId)) continue;
+            String existing = parentById.get(parentId);
+            if (existing == null || (existing.startsWith("~") && !parent.startsWith("~"))) {
+                parentById.put(parentId, parent);
+            }
+        }
+        List<String> parents = new ArrayList<>(parentById.values());
         if (!parents.isEmpty()) json.put("parents", parents);
         List<String> siblings = new ArrayList<>();
         if (item.siblings() != null) {
             for (String sibling : item.siblings()) {
                 ResourceLocation resolved = resolveSibling(sibling, item.key());
-                if (resolved != null) siblings.add(resolved.toString());
+                if (resolved == null) continue;
+                if (resolved.equals(id)) {
+                    Mappings.logOnce("selfSibling:" + item.key(),
+                            "TC4 entry {} lists itself as a sibling; self edge dropped", item.key());
+                    continue;
+                }
+                if (!siblings.contains(resolved.toString())) siblings.add(resolved.toString());
             }
         }
-        siblings = new ArrayList<>(new java.util.LinkedHashSet<>(siblings));
         if (!siblings.isEmpty()) json.put("siblings", siblings);
 
         int[] shift = categoryShifts == null ? new int[] {0, 0}
                 : categoryShifts.getOrDefault(category.toString(), new int[] {0, 0});
-        int[] cell = placeCell(category, item.column() + shift[0], item.row() + shift[1]);
+        int[] override = golemancyLayoutCell(category, path);
+        int[] cell = override != null
+                ? placeCell(category, override[0], override[1])
+                : placeCell(category, item.column() + shift[0], item.row() + shift[1]);
         json.put("column", cell[0]);
         json.put("row", cell[1]);
 
@@ -1481,7 +1673,19 @@ final class Converter {
         }
         if (item.iconResource() != null) {
             String value = item.iconResource().toLowerCase(Locale.ROOT);
-            if (value.endsWith(".png")) return value;
+            if (value.endsWith(".png")) {
+                // Validate existence like validatedCategoryIcon does for
+                // tab icons; an unverified .png reference renders as a
+                // missing texture in the Thaumonomicon.
+                String asset = CategoryBackgrounds.assetPath(value);
+                if (asset != null && CategoryBackgrounds.findJarWith(legacyJars(), asset) != null) {
+                    return value;
+                }
+                Mappings.logOnce("entryIcon:" + value,
+                        "TC4 entry {} icon {} was not found in any legacy jar; using the fallback icon",
+                        item.key(), value);
+                return "thaumaturge:textures/research/cat_auromancy.png";
+            }
             ResourceLocation parsed = ResourceLocation.tryParse(value);
             if (parsed != null && Mappings.itemExists(parsed)) return value;
         }
@@ -1566,6 +1770,36 @@ final class Converter {
         }
     }
 
+    /**
+     * Display layout for the TC4 entries merged into the native
+     * thaumaturge:golemancy tab. Their raw TC4 coordinates were designed
+     * for the TC4-only tab, so in the merged tab they landed scattered
+     * between the native seal/material entries (and the tiny golem
+     * accessories far south-east at row 11), making the wiring hard to
+     * read. The research tree (parents/siblings) is unchanged; only the
+     * display cell moves. The TC4 additions form a band south of the
+     * native tree (native rows end at 8): animation cores under their
+     * seal parents in the west (corealchemy below its parent coreliquid),
+     * golem materials in a row in the east, and the tiny accessories in
+     * a row below the materials. Returns null for every other entry.
+     */
+    private static int[] golemancyLayoutCell(ResourceLocation category, String path) {
+        if (!category.toString().equals("thaumaturge:golemancy")) return null;
+        return switch (path) {
+            case "coreliquid" -> new int[] {-7, 10};
+            case "corealchemy" -> new int[] {-7, 12};
+            case "corefishing" -> new int[] {-4, 10};
+            case "golemstraw" -> new int[] {0, 10};
+            case "golemflesh" -> new int[] {2, 10};
+            case "golemtallow" -> new int[] {4, 10};
+            case "golemstone" -> new int[] {6, 10};
+            case "tinydart" -> new int[] {0, 12};
+            case "tinyarmor" -> new int[] {2, 12};
+            case "tinyhammer" -> new int[] {4, 12};
+            default -> null;
+        };
+    }
+
     private int[] placeCell(ResourceLocation category, int column, int row) {
         String prefix = category + "|";
         if (occupiedCells.add(prefix + column + "," + row)) return new int[] {column, row};
@@ -1622,13 +1856,67 @@ final class Converter {
         }
     }
 
+    private final Map<String, String> entityIcons = new HashMap<>();
+    private List<java.nio.file.Path> entityIconJars;
+
+    /**
+     * Icon for a scanned-entity entry. Thaumaturge's ResearchIcon is only a
+     * ResourceLocation plus a kind (texture when the path ends in .png, item
+     * otherwise), so it cannot carry the meta/component that distinguishes
+     * variants of TC4/TH's single custom spawn-egg item
+     * (thaumcraft_l1710:itemspawneregg metas 0-28, thaumichorizons:spawneregg);
+     * SpawnEggItem.byId therefore never resolves those entities and the bare
+     * custom-egg item id would render the same default variant for all of
+     * them. Resolution order: a real per-type spawn egg, then the original
+     * research texture r_&lt;entity&gt;.png (Thaumaturge native scanned
+     * entries use these; TC4 names squash underscores, e.g.
+     * r_taintcrawler.png, so both spellings are tried, in the thaumaturge
+     * namespace first and then the TC4 namespace, verified against the
+     * actual jars), then a Thaumaturge-equivalent spawn egg item, and only
+     * then the wisp fallback, logged once per entity so an E2 run can count
+     * the unresolved remainder.
+     */
     private String entityIcon(ResourceLocation entityId) {
+        return entityIcons.computeIfAbsent(entityId.toString(), key -> resolveEntityIcon(entityId));
+    }
+
+    private String resolveEntityIcon(ResourceLocation entityId) {
         var type = BuiltInRegistries.ENTITY_TYPE.get(entityId);
         SpawnEggItem egg = type == null ? null : SpawnEggItem.byId(type);
         if (egg != null) {
             ResourceLocation eggId = BuiltInRegistries.ITEM.getKey(egg);
             if (eggId != null) return eggId.toString();
         }
+        String path = entityId.getPath();
+        // Native scanned entries rename three icons outright
+        // (brainy_zombie -> r_angryzombie, eldritch_crab -> r_crab,
+        // thaumic_slime -> r_thaumslime in Thaumaturge 1.1.1).
+        String alias = switch (path) {
+            case "brainy_zombie" -> "angryzombie";
+            case "eldritch_crab" -> "crab";
+            case "thaumic_slime" -> "thaumslime";
+            default -> null;
+        };
+        java.util.LinkedHashSet<String> names = new java.util.LinkedHashSet<>();
+        if (alias != null) names.add(alias);
+        names.add(path.replace("_", ""));
+        names.add(path);
+        if (entityIconJars == null) entityIconJars = legacyJars();
+        for (String ns : List.of("thaumaturge", Mappings.tc4Namespace(), "thaumcraft")) {
+            for (String name : names) {
+                String texture = ns + ":textures/research/r_" + name + ".png";
+                String asset = CategoryBackgrounds.assetPath(texture);
+                if (asset != null && CategoryBackgrounds.findJarWith(entityIconJars, asset) != null) {
+                    return texture;
+                }
+            }
+        }
+        ResourceLocation nativeEgg = ResourceLocation.fromNamespaceAndPath(
+                "thaumaturge", path + "_spawn_egg");
+        if (Mappings.itemExists(nativeEgg)) return nativeEgg.toString();
+        Mappings.logOnce("entityicon:" + entityId,
+                "Scanned entity {} has no spawn egg, r_ research texture or Thaumaturge-equivalent "
+                        + "spawn egg; using the wisp fallback icon", entityId);
         return "thaumaturge:textures/research/r_wisp.png";
     }
 
@@ -1644,16 +1932,29 @@ final class Converter {
         }
         String snake = Mappings.snake(entityPart);
         String lower = entityPart.toLowerCase(Locale.ROOT);
+        boolean tc4 = "thaumcraft".equals(modPart);
+        String preferred = modPart == null ? "minecraft"
+                : tc4 ? Mappings.tc4Namespace() : modPart;
+        String secondary = tc4 ? "thaumaturge"
+                : modPart != null && Mappings.tc4Namespace().endsWith("_l1710")
+                        ? modPart + "_l1710" : null;
+        ResourceLocation secondaryMatch = null;
         ResourceLocation fallback = null;
         for (Map.Entry<net.minecraft.resources.ResourceKey<net.minecraft.world.entity.EntityType<?>>, net.minecraft.world.entity.EntityType<?>> e
                 : BuiltInRegistries.ENTITY_TYPE.entrySet()) {
             ResourceLocation id = e.getKey().location();
             if (!id.getPath().equals(snake) && !id.getPath().equals(lower)) continue;
-            if (modPart != null && id.getNamespace().equals(modPart)) return id;
-            if (modPart == null && id.getNamespace().equals("minecraft")) return id;
-            if (fallback == null) fallback = id;
+            if (id.getNamespace().equals(preferred)) return id;
+            if (secondaryMatch == null && id.getNamespace().equals(secondary)) {
+                secondaryMatch = id;
+            }
+            // With TC6 installed the plain "thaumcraft" namespace is TC6's;
+            // never bind a TC4 name to it via the order-dependent fallback.
+            if (fallback == null && !(tc4 && id.getNamespace().equals("thaumcraft"))) {
+                fallback = id;
+            }
         }
-        return fallback;
+        return secondaryMatch != null ? secondaryMatch : fallback;
     }
 
     // ---------------------------------------------------------------- data maps / scans
@@ -1682,6 +1983,26 @@ final class Converter {
         }
     }
 
+    /**
+     * Every registered entity type that is the same creature as {@code entityId}
+     * under another namespace: the thaumaturge same-path equivalent, the
+     * thaumcraft (TC4) id, and the resolved id itself, deduplicated. Same
+     * candidate set as Converter6.registerScannedEntity.
+     */
+    private static List<ResourceLocation> entityEquivalents(ResourceLocation entityId) {
+        List<ResourceLocation> equivalents = new ArrayList<>();
+        for (ResourceLocation candidate : List.of(
+                ResourceLocation.fromNamespaceAndPath("thaumaturge", entityId.getPath()),
+                ResourceLocation.fromNamespaceAndPath("thaumcraft", entityId.getPath()),
+                entityId)) {
+            if (BuiltInRegistries.ENTITY_TYPE.containsKey(candidate) && !equivalents.contains(candidate)) {
+                equivalents.add(candidate);
+            }
+        }
+        if (equivalents.isEmpty()) equivalents.add(entityId);
+        return equivalents;
+    }
+
     private void convertDataMaps() {
         Map<String, Object> itemValues = new TreeMap<>();
         Map<String, Object> entityValues = new TreeMap<>();
@@ -1698,7 +2019,15 @@ final class Converter {
                 continue;
             }
             List<Object> aspects = aspectJsonList(tags.aspects());
-            if (!aspects.isEmpty()) entityValues.put(entityId.toString(), aspects);
+            if (!aspects.isEmpty()) {
+                // Mirror onto every equivalent entity (thaumaturge same-path
+                // included), like the TC6 half: the Thaumaturge-native
+                // equivalent is the one players actually meet, and it must
+                // carry the TC4 aspects too.
+                for (ResourceLocation equivalent : entityEquivalents(entityId)) {
+                    entityValues.put(equivalent.toString(), aspects);
+                }
+            }
             String key = "thaumaturge:scanned/entity/" + entityId.getNamespace() + "/" + entityId.getPath();
             scannedEntries.putIfAbsent(key, new ScannedEntry(entityIcon(entityId),
                     BuiltInRegistries.ENTITY_TYPE.get(entityId).getDescriptionId()));
@@ -1759,7 +2088,17 @@ final class Converter {
                 putServer("data/" + Mappings.NS + "/thaumaturge/scan/item/" + parts[2] + "/" + parts[3] + ".json", scan);
             } else if (parts.length == 4 && parts[1].equals("entity")) {
                 ResourceLocation entityId = ResourceLocation.fromNamespaceAndPath(parts[2], parts[3]);
-                scan.put("entities", List.of(entityId.toString()));
+                // The scanned key stays on the resolved (TC4-namespace) id so
+                // existing progress and required_research references keep
+                // working, but the scan definition lists every equivalent
+                // entity: scanning the thaumaturge same-path equivalent
+                // completes the TC4 key as well (TC6 registerScannedEntity
+                // lists the same equivalents under its thaumaturge key).
+                List<Object> entities = new ArrayList<>();
+                for (ResourceLocation equivalent : entityEquivalents(entityId)) {
+                    entities.add(equivalent.toString());
+                }
+                scan.put("entities", entities);
                 putServer("data/" + Mappings.NS + "/thaumaturge/scan/entity/" + parts[2] + "/" + parts[3] + ".json", scan);
             }
         }

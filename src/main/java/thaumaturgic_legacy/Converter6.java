@@ -142,6 +142,24 @@ final class Converter6 {
         }
     }
 
+    /**
+     * Model fixes only, without the TC6 research/recipe conversion. TA and
+     * other 1.12.2 addons register their items through LC even when the
+     * bridge's TC6 half is disabled (tc6Enabled=false, the default), so
+     * their OBJ-variant / custom-loader models still need these repairs;
+     * gating them on the TC6 conversion left impulse_cannon variants and
+     * morphic_tool Unable and bars/strange_crystal on fallback models in
+     * the default configuration. Returns the generated client files.
+     */
+    static Map<String, byte[]> modelFixesOnly() {
+        Converter6 converter = new Converter6(new Model(
+                List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
+                Map.of(), List.of(), List.of()));
+        converter.buildTextureIndex();
+        converter.emitModelFixes();
+        return converter.client;
+    }
+
     static Result convert(Model model) {
         Converter6 converter = new Converter6(model);
         converter.buildTextureIndex();
@@ -160,6 +178,7 @@ final class Converter6 {
         converter.runPhase("legacyNames", converter::convertLegacyNames);
         converter.runPhase("aspectGuarantee", converter::ensureAspectDefinitions);
         converter.runPhase("titleLang", converter::ensureTitleLang);
+        converter.runPhase("soundSubtitles", converter::convertSoundSubtitles);
         converter.runPhase("lang", converter::writeLang);
         Stats stats = new Stats(converter.entriesConverted, converter.entriesCoreMapped,
                 converter.droppedReasons.size(), List.copyOf(converter.droppedReasons),
@@ -804,19 +823,71 @@ final class Converter6 {
     }
 
     private String registerScannedEntity(ResourceLocation entityId) {
+        return registerScannedEntity(entityId, false);
+    }
+
+    /**
+     * Registers a scanned-entity key and its generated scan file. With
+     * {@code inherited} (TC6 {@code ScanEntity.inheritedClasses}) the entity
+     * list also enumerates every registered entity type whose class is a
+     * strict subclass of a base candidate's class, mirroring the original
+     * {@code entityClass.isAssignableFrom(target.getClass())} check in the
+     * exact-id form Thaumaturge scan files express. Strict subclass only:
+     * types sharing the exact base class (e.g. LC-synthesized legacy entities
+     * behind one wrapper class) are not swept in, since class identity alone
+     * cannot tell them apart. Without {@code inherited} the list is exactly
+     * the thaumaturge/thaumcraft/original ids, as before. Re-registration
+     * merges into any existing list instead of overwriting it, so an
+     * inherited registration is never shrunk by a later exact one (or the
+     * reverse).
+     */
+    private String registerScannedEntity(ResourceLocation entityId, boolean inherited) {
         ResourceLocation thaumaturgeEq = ResourceLocation.fromNamespaceAndPath("thaumaturge", entityId.getPath());
         ResourceLocation keyEntity = BuiltInRegistries.ENTITY_TYPE.containsKey(thaumaturgeEq) ? thaumaturgeEq : entityId;
         String key = "thaumaturge:scanned/entity/" + keyEntity.getNamespace() + "/" + keyEntity.getPath();
         List<Object> entities = new ArrayList<>();
+        List<ResourceLocation> bases = new ArrayList<>();
         for (ResourceLocation candidate : List.of(thaumaturgeEq,
                 ResourceLocation.fromNamespaceAndPath("thaumcraft", entityId.getPath()), entityId)) {
             if (BuiltInRegistries.ENTITY_TYPE.containsKey(candidate) && !entities.contains(candidate.toString())) {
                 entities.add(candidate.toString());
+                bases.add(candidate);
+            }
+        }
+        if (inherited) {
+            java.util.TreeSet<String> subclasses = new java.util.TreeSet<>();
+            for (ResourceLocation base : bases) {
+                Class<?> baseClass = BuiltInRegistries.ENTITY_TYPE.get(base).getBaseClass();
+                if (baseClass == null) continue;
+                for (var entry : BuiltInRegistries.ENTITY_TYPE.entrySet()) {
+                    Class<?> candidateClass = entry.getValue().getBaseClass();
+                    if (candidateClass != null && candidateClass != baseClass
+                            && baseClass.isAssignableFrom(candidateClass)) {
+                        subclasses.add(entry.getKey().location().toString());
+                    }
+                }
+            }
+            for (String subclass : subclasses) {
+                if (!entities.contains(subclass)) entities.add(subclass);
+            }
+            if (!subclasses.isEmpty()) {
+                LOG.info("TC6 inherited entity scan {}: enumerated {} subclass entity types {}",
+                        key, subclasses.size(), subclasses);
             }
         }
         scannedEntries.putIfAbsent(key, new ScannedInfo(entityIcon(keyEntity),
                 BuiltInRegistries.ENTITY_TYPE.get(keyEntity).getDescriptionId()));
-        scanFiles.computeIfAbsent(key, k -> Json.obj("key", key)).put("entities", entities);
+        Map<String, Object> scan = scanFiles.computeIfAbsent(key, k -> Json.obj("key", key));
+        Object existing = scan.get("entities");
+        if (existing instanceof List<?> existingList) {
+            List<Object> merged = new ArrayList<>(existingList);
+            for (Object entity : entities) {
+                if (!merged.contains(entity)) merged.add(entity);
+            }
+            scan.put("entities", merged);
+        } else {
+            scan.put("entities", entities);
+        }
         return key;
     }
 
@@ -887,13 +958,31 @@ final class Converter6 {
             ResourceLocation eggId = BuiltInRegistries.ITEM.getKey(egg);
             if (eggId != null) return eggId.toString();
         }
+        // TC4/Thaumaturge research textures squash underscores
+        // (r_taintcrawler.png, r_angryzombie.png); try both spellings.
+        String path = entityId.getPath();
+        String alias = switch (path) {
+            case "brainy_zombie" -> "angryzombie";
+            case "eldritch_crab" -> "crab";
+            case "thaumic_slime" -> "thaumslime";
+            default -> null;
+        };
+        java.util.LinkedHashSet<String> names = new java.util.LinkedHashSet<>();
+        if (alias != null) names.add(alias);
+        names.add(path.replace("_", ""));
+        names.add(path);
         for (String ns : List.of("thaumaturge", "thaumcraft")) {
-            String texture = ns + ":textures/research/r_" + entityId.getPath() + ".png";
-            if (textureExists(texture)) {
-                validatedTextures.add(texture);
-                return texture;
+            for (String name : names) {
+                String texture = ns + ":textures/research/r_" + name + ".png";
+                if (textureExists(texture)) {
+                    validatedTextures.add(texture);
+                    return texture;
+                }
             }
         }
+        ResourceLocation nativeEgg = ResourceLocation.fromNamespaceAndPath(
+                "thaumaturge", path + "_spawn_egg");
+        if (Mappings.itemExists(nativeEgg)) return nativeEgg.toString();
         return fallbackTexture("entity/" + entityId.getPath(), "entity:" + entityId);
     }
 
@@ -1017,7 +1106,7 @@ final class Converter6 {
                     scanSkipReasons.add("entity scan " + scan.researchKey() + ": class " + scan.entityClass() + " did not resolve");
                     return null;
                 }
-                return registerScannedEntity(id);
+                return registerScannedEntity(id, scan.inherited());
             }
             case "block" -> {
                 String key = null;
@@ -1100,6 +1189,11 @@ final class Converter6 {
         Set<String> used = new HashSet<>();
         for (Tc6.Entry6 entry : model.entries) {
             if (entry.key().startsWith("!")) continue;
+            if (Mappings6.GENERATED_IDS6.containsKey(entry.key())) {
+                Mappings.logOnce("tc6dupEntryKey:" + entry.key(),
+                        "TC6 research key {} harvested more than once; generated id mapping overwritten",
+                        entry.key());
+            }
             if (isCoreMappedEntry(entry)) {
                 entriesCoreMapped++;
                 continue;
@@ -1150,11 +1244,18 @@ final class Converter6 {
 
     private List<Object> aspectJsonList(List<Tc6.AspectAmount> aspects) {
         List<Object> out = new ArrayList<>();
+        if (aspects == null) return out;
+        // Merge by resolved id so duplicate/case-variant tags never emit
+        // duplicate aspect ids (same contract as Converter.aspectJsonList).
+        Map<String, Integer> merged = new LinkedHashMap<>();
         for (Tc6.AspectAmount amount : aspects) {
             ResourceLocation id = Mappings6.aspectId6(amount.tag());
             if (id != null && amount.amount() > 0) {
-                out.add(Json.obj("aspect", id.toString(), "amount", amount.amount()));
+                merged.merge(id.toString(), amount.amount(), Integer::sum);
             }
+        }
+        for (Map.Entry<String, Integer> e : merged.entrySet()) {
+            out.add(Json.obj("aspect", e.getKey(), "amount", e.getValue()));
         }
         return out;
     }
@@ -1248,9 +1349,15 @@ final class Converter6 {
         Map<String, Object> json = Json.obj("id", id.toString(), "count", Math.max(1, ref.count()));
         Map<String, Object> components = ref.legacyStack() == null ? null
                 : EssentiaItems.tc6ResultComponents(ref.legacyStack(), id);
-        if (components == null && ref.nbt() != null && ref.nbt().length() <= 6000) {
-            Map<String, Object> customData = NbtJson.snbtToJsonMap(ref.nbt());
-            if (customData != null) components = Json.obj("minecraft:custom_data", customData);
+        if (components == null && ref.nbt() != null) {
+            if (ref.nbt().length() > 6000) {
+                Mappings.logOnce("nbtOversized6:" + id,
+                        "TC6 legacy NBT for {} is {} chars (>6000 limit); custom_data dropped from converted result",
+                        id, ref.nbt().length());
+            } else {
+                Map<String, Object> customData = NbtJson.snbtToJsonMap(ref.nbt(), id.toString());
+                if (customData != null) components = Json.obj("minecraft:custom_data", customData);
+            }
         }
         if (components != null) json.put("components", components);
         return json;
@@ -1578,7 +1685,7 @@ final class Converter6 {
             recipeSkipReasons.add(recipe.id() + ": infusion result/catalyst did not resolve");
             return null;
         }
-        Map<String, Object> patchData = catalystPatch ? NbtJson.snbtToJsonMap(output.nbt()) : null;
+        Map<String, Object> patchData = catalystPatch ? NbtJson.snbtToJsonMap(output.nbt(), recipe.id()) : null;
         if (catalystPatch && patchData == null) {
             recipeSkipReasons.add(recipe.id() + ": infusion catalyst NBT did not parse");
             return null;
@@ -2039,7 +2146,7 @@ final class Converter6 {
             String category = entry.category() == null || entry.category().isBlank()
                     ? "(none)" : entry.category();
             legacyByCategory.merge(category, 1, Integer::sum);
-            if (Mappings6.RESEARCH_MAP6.containsKey(entry.key())) {
+            if (isCoreMappedEntry(entry)) {
                 coreMappedByCategory.merge(category, 1, Integer::sum);
                 continue;
             }
@@ -2100,6 +2207,13 @@ final class Converter6 {
         ResourceLocation existing = categoryIds.get(categoryKey);
         if (existing != null) return existing;
         ResourceLocation id = ResourceLocation.fromNamespaceAndPath(Mappings6.NS6, Mappings.snake(categoryKey));
+        for (Map.Entry<String, ResourceLocation> e : categoryIds.entrySet()) {
+            if (e.getValue().equals(id) && !e.getKey().equals(categoryKey)) {
+                Mappings.logOnce("tc6categoryCollision:" + id,
+                        "TC6 categories {} and {} both map to {}; categories are fused",
+                        e.getKey(), categoryKey, id);
+            }
+        }
         categoryIds.put(categoryKey, id);
         List<Object> formula = categoryFormula(categoryKey, harvested);
         String icon = categoryIcon(categoryKey, harvested);
@@ -2320,7 +2434,12 @@ final class Converter6 {
             String registryName = Tc6.stackRegistryName(icon.legacyStack());
             if (registryName != null) {
                 ResourceLocation byRaw = Mappings6.modernItemId6(registryName, icon.data());
-                if (byRaw != null) return byRaw.toString();
+                // Route through safeItemIcon like the primary id: an unsafe
+                // (OBJ-model) item must not enter icons directly, or the
+                // checker texture becomes the research icon. Null here falls
+                // through to the unresolved path / fallbackIcon.
+                String safeByRaw = safeItemIcon(entry, byRaw);
+                if (safeByRaw != null) return safeByRaw;
             }
             LOG.warn("TC6 entry {} item icon unresolved: {}", entry.key(), icon.describe());
             return null;
@@ -2371,7 +2490,10 @@ final class Converter6 {
             ResourceLocation snake = ResourceLocation.fromNamespaceAndPath(parsed.getNamespace(),
                     Mappings.snake(parsed.getPath()));
             ResourceLocation snakeId = Mappings6.modernItemId6(snake.toString(), data);
-            if (snakeId != null) return snakeId.toString();
+            // Same unsafe(OBJ) guard as the primary id; null falls through
+            // to the item-texture probe and then the fallback.
+            String safeSnake = safeItemIcon(entry, snakeId);
+            if (safeSnake != null) return safeSnake;
             String texture = parsed.getNamespace() + ":textures/item/" + parsed.getPath() + ".png";
             String validated = validatedTexture(texture, "entry " + entry.key() + " icon item texture");
             if (validated != null) return cropStripIfNeeded(validated);
@@ -2521,6 +2643,7 @@ final class Converter6 {
 
     private void convertEntries() {
         categoryShifts = categoryShifts();
+        detectParentCycles();
         for (Tc6.Entry6 entry : model.entries) {
             if (entry.key().startsWith("!")) continue;
             if (isCoreMappedEntry(entry)) continue;
@@ -2715,8 +2838,72 @@ final class Converter6 {
     private Map<String, Object> knowledgeRow(Tc6.Knowledge6 knowledge) {
         String type = knowledge.type() == null ? "" : knowledge.type().toLowerCase(Locale.ROOT);
         if (!type.equals("observation") && !type.equals("theory")) return null;
+        // categoryIdFor generates a definition for an unknown non-core
+        // category on demand, so the row never points at a category that
+        // convertCategories skipped as core-mapped (isCoreMappedEntry is
+        // the single decision used there and in categoryShifts).
+        if (knowledge.category() != null && !knowledge.category().isBlank()
+                && !categoryIds.containsKey(knowledge.category())
+                && Mappings6.coreCategory6(knowledge.category()) == null) {
+            Mappings.logOnce("tc6knowledgeCategory:" + knowledge.category(),
+                    "TC6 knowledge category {} was not generated by convertCategories; "
+                            + "generating a default category definition", knowledge.category());
+        }
         return Json.obj("type", type, "category", categoryIdFor(knowledge.category()).toString(),
                 "amount", Math.max(1, knowledge.amount()));
+    }
+
+    /**
+     * Detects cycles in the generated-entry parent graph and records the
+     * back edges in {@link #droppedParentEdges}; parentList drops exactly
+     * those edges. Self-parents are dropped in parentList/siblingList.
+     */
+    private void detectParentCycles() {
+        Map<String, String> keyById = new HashMap<>();
+        for (Map.Entry<String, ResourceLocation> e : Mappings6.GENERATED_IDS6.entrySet()) {
+            keyById.putIfAbsent(e.getValue().toString(), e.getKey());
+        }
+        Map<String, List<String>> edges = new LinkedHashMap<>();
+        for (Tc6.Entry6 entry : model.entries) {
+            if (entry.key().startsWith("!") || isCoreMappedEntry(entry)) continue;
+            List<String> targets = new ArrayList<>();
+            for (String raw : entry.parents()) {
+                String value = raw.startsWith("~") ? raw.substring(1) : raw;
+                int at = value.lastIndexOf('@');
+                if (at > 0 && value.substring(at + 1).chars().allMatch(Character::isDigit)) {
+                    value = value.substring(0, at);
+                }
+                if (Mappings6.isTriggerKey(value)) continue;
+                ResourceLocation resolved = resolveParentKey(value);
+                if (resolved == null || isScannedKey(resolved)) continue;
+                String targetKey = keyById.get(resolved.toString());
+                if (targetKey != null && !targetKey.equals(entry.key()) && !targets.contains(targetKey)) {
+                    targets.add(targetKey);
+                }
+            }
+            edges.put(entry.key(), targets);
+        }
+        Map<String, Integer> state = new HashMap<>();
+        for (String key : edges.keySet()) {
+            if (!state.containsKey(key)) visitParentGraph(key, edges, state);
+        }
+    }
+
+    private void visitParentGraph(String key, Map<String, List<String>> edges,
+                                  Map<String, Integer> state) {
+        state.put(key, 1);
+        for (String target : edges.getOrDefault(key, List.of())) {
+            Integer targetState = state.get(target);
+            if (targetState != null && targetState == 1) {
+                ResourceLocation targetId = Mappings6.GENERATED_IDS6.get(target);
+                if (targetId != null && droppedParentEdges.add(key + "|" + targetId)) {
+                    LOG.warn("TC6 research parent cycle: edge {} -> {} dropped", key, target);
+                }
+            } else if (targetState == null) {
+                visitParentGraph(target, edges, state);
+            }
+        }
+        state.put(key, 2);
     }
 
     private String scannedKeyForRef(Tc6.ItemRef ref) {
@@ -2745,10 +2932,32 @@ final class Converter6 {
             ResourceLocation resolved = resolveParentKey(value);
             if (resolved == null) continue;
             if (isScannedKey(resolved)) {
-                scannedParents.add(resolved.toString());
+                if (!scannedParents.contains(resolved.toString())) {
+                    scannedParents.add(resolved.toString());
+                }
                 continue;
             }
-            parents.add((inherit ? "~" : "") + resolved + stageSuffix);
+            ResourceLocation ownId = Mappings6.GENERATED_IDS6.get(entryKey);
+            if (resolved.equals(ownId)) {
+                Mappings.logOnce("tc6selfParent:" + entryKey,
+                        "TC6 entry {} lists itself as a parent; self edge dropped", entryKey);
+                continue;
+            }
+            if (droppedParentEdges.contains(entryKey + "|" + resolved)) continue;
+            String parent = (inherit ? "~" : "") + resolved + stageSuffix;
+            // Dedupe by id+stage, preferring the non-inherit form.
+            String dedupeKey = resolved + stageSuffix;
+            int existingIndex = -1;
+            for (int i = 0; i < parents.size(); i++) {
+                String existing = (String) parents.get(i);
+                String existingKey = existing.startsWith("~") ? existing.substring(1) : existing;
+                if (existingKey.equals(dedupeKey)) existingIndex = i;
+            }
+            if (existingIndex < 0) {
+                parents.add(parent);
+            } else if (((String) parents.get(existingIndex)).startsWith("~") && !inherit) {
+                parents.set(existingIndex, parent);
+            }
         }
         return parents;
     }
@@ -2769,7 +2978,14 @@ final class Converter6 {
             }
             ResourceLocation resolved = resolveParentKey(value);
             if (resolved == null || isScannedKey(resolved)) continue;
-            siblings.add(resolved + stageSuffix);
+            ResourceLocation ownId = Mappings6.GENERATED_IDS6.get(entryKey);
+            if (resolved.equals(ownId)) {
+                Mappings.logOnce("tc6selfSibling:" + entryKey,
+                        "TC6 entry {} lists itself as a sibling; self edge dropped", entryKey);
+                continue;
+            }
+            String sibling = resolved + stageSuffix;
+            if (!siblings.contains(sibling)) siblings.add(sibling);
         }
         return siblings;
     }
@@ -2829,7 +3045,7 @@ final class Converter6 {
         Map<String, int[]> bounds = new HashMap<>();
         for (Tc6.Entry6 entry : model.entries) {
             if (entry.key().startsWith("!")) continue;
-            if (Mappings6.RESEARCH_MAP6.containsKey(entry.key())) continue;
+            if (isCoreMappedEntry(entry)) continue;
             ResourceLocation category = categoryIdFor(entry.category());
             if (!category.getNamespace().equals(Mappings6.NS6)) continue;
             int[] b = bounds.computeIfAbsent(category.toString(),
@@ -2846,6 +3062,8 @@ final class Converter6 {
     }
 
     private Map<String, int[]> categoryShifts;
+    /** Parent edges dropped to break research parent cycles: "entryKey|parentId". */
+    private final Set<String> droppedParentEdges = new HashSet<>();
 
     /**
      * Far-band placement for scanned entries. Unlike the Entry6 overload,
@@ -3034,6 +3252,22 @@ final class Converter6 {
                 if (name != null) modLangPut(id.getNamespace(), locale, descriptionId, name);
             }
         }
+        // Old-key aliases (LangHarvest.ALIASES6): also emit the current key
+        // itself into the generated thaumcraft lang, but only for locales
+        // whose own harvested map has the old key and lacks the current
+        // one, so no locale's existing text (or en_us) is overwritten.
+        // This covers keys with no item/block descriptionId path, such as
+        // focus.projectile.* upgrade names.
+        if (namespaces.contains("thaumcraft")) {
+            for (Map.Entry<String, String> alias : LangHarvest.ALIASES6.entrySet()) {
+                for (Map.Entry<String, Map<String, String>> locale : LangHarvest.LANG6.entrySet()) {
+                    Map<String, String> map = locale.getValue();
+                    if (!map.containsKey(alias.getKey()) && map.containsKey(alias.getValue())) {
+                        modLangPut("thaumcraft", locale.getKey(), alias.getKey(), map.get(alias.getValue()));
+                    }
+                }
+            }
+        }
     }
 
     private String legacyItemName(ResourceLocation id, String locale) {
@@ -3096,6 +3330,181 @@ final class Converter6 {
             if (value != null) return value;
         }
         return null;
+    }
+
+    /**
+     * Lifts legacy per-sound {@code subtitle} entries to the modern event-level
+     * {@code subtitle} field. Some 1.12.2 addons (ThaumicAugmentation: all 17
+     * events) declare the subtitle inside each sound object, a position the
+     * modern sound loader does not read, so those subtitles never display.
+     * Only namespaces whose installed legacy jar actually uses the inner form
+     * get a generated {@code assets/<ns>/sounds.json} override in the
+     * generated pack (which sits above Legacy Connector's packs); every other
+     * field (category, sound names, stream flags) is carried over unchanged.
+     * A subtitle key with no lang entry in any harvested locale is dropped
+     * rather than completed with invented text (TA {@code cutter_loop}: the
+     * key is absent from all five shipped locales, so the event keeps its
+     * sound but shows no subtitle). Kept subtitle keys are also emitted into
+     * the generated lang files so they resolve even if the legacy .lang
+     * conversion does not carry them. This phase only runs on the TC6 path:
+     * with {@code tc6Enabled=false} Harvester6 returns before conversion, so
+     * no override is generated and TA subtitles stay absent, consistent with
+     * the whole TC6 side being off. The same phase also emits the TC6
+     * {@code thaumcraft:runicshieldcharge} alias (see below), likewise
+     * TC6-side only.
+     */
+    private void convertSoundSubtitles() {
+        for (LegacyMod mod : LegacyApi.mods(LegacyVersion.V1_12_2)) {
+            try {
+                convertSoundSubtitles(mod);
+            } catch (Exception e) {
+                LOG.warn("Could not lift sound subtitles of legacy mod {}", mod.legacyId(), e);
+            }
+        }
+    }
+
+    private void convertSoundSubtitles(LegacyMod mod) throws Exception {
+        Path jar = mod.file();
+        if (jar == null || !Files.isRegularFile(jar)) return;
+        try (ZipInputStream zip = new ZipInputStream(Files.newInputStream(jar))) {
+            ZipEntry entry;
+            while ((entry = zip.getNextEntry()) != null) {
+                String name = entry.getName();
+                String[] parts = name.split("/", 3);
+                if (parts.length != 3 || !parts[0].equals("assets") || !parts[2].equals("sounds.json")) {
+                    continue;
+                }
+                String namespace = parts[1];
+                com.google.gson.JsonObject root = com.google.gson.JsonParser
+                        .parseString(new String(zip.readAllBytes(), StandardCharsets.UTF_8))
+                        .getAsJsonObject();
+                boolean usesInnerSubtitle = false;
+                for (Map.Entry<String, com.google.gson.JsonElement> event : root.entrySet()) {
+                    if (!event.getValue().isJsonObject()) continue;
+                    com.google.gson.JsonElement sounds = event.getValue().getAsJsonObject().get("sounds");
+                    if (sounds == null || !sounds.isJsonArray()) continue;
+                    for (com.google.gson.JsonElement sound : sounds.getAsJsonArray()) {
+                        if (sound.isJsonObject() && sound.getAsJsonObject().has("subtitle")) {
+                            usesInnerSubtitle = true;
+                        }
+                    }
+                }
+                // TC6 registers thaumcraft:runicshieldcharge (SoundsTC) but its
+                // sounds.json declares the event as runicshieldecharge (extra
+                // 'e'), so in a TC6-only install the event has no registration
+                // and plays as missing sound (a TC4 install masks it: the TC4
+                // sounds.json provides the correctly spelled event). Restore
+                // the original intent with an alias event pointing at the
+                // original ogg/category, emitted as the only event of a
+                // generated sounds.json so every other event stays untouched.
+                // No replace flag: with TC4 present the alias merely appends
+                // the same ogg to the existing registration and keeps its
+                // category; TC6-only it is the first registration.
+                boolean runicAlias = namespace.equals("thaumcraft")
+                        && root.has("runicshieldecharge") && !root.has("runicshieldcharge")
+                        && root.get("runicshieldecharge").isJsonObject();
+                if (!usesInnerSubtitle && !runicAlias) continue;
+                if (!usesInnerSubtitle) {
+                    com.google.gson.JsonObject alias = root.getAsJsonObject("runicshieldecharge")
+                            .deepCopy();
+                    if (alias.has("category") && !alias.has("legacy_category")) {
+                        alias.add("legacy_category", alias.get("category").deepCopy());
+                    }
+                    com.google.gson.JsonObject aliasRoot = new com.google.gson.JsonObject();
+                    aliasRoot.add("runicshieldcharge", alias);
+                    putClient("assets/" + namespace + "/sounds.json", gsonToPlain(aliasRoot));
+                    LOG.info("Sound alias {}:runicshieldcharge -> runicshieldecharge event "
+                            + "(original ogg/category)", namespace);
+                    continue;
+                }
+                int lifted = 0;
+                int dropped = 0;
+                for (Map.Entry<String, com.google.gson.JsonElement> event : root.entrySet()) {
+                    if (!event.getValue().isJsonObject()) continue;
+                    com.google.gson.JsonObject eventObj = event.getValue().getAsJsonObject();
+                    com.google.gson.JsonElement sounds = eventObj.get("sounds");
+                    Set<String> subtitles = new LinkedHashSet<>();
+                    if (sounds != null && sounds.isJsonArray()) {
+                        for (com.google.gson.JsonElement sound : sounds.getAsJsonArray()) {
+                            if (sound.isJsonObject() && sound.getAsJsonObject().has("subtitle")) {
+                                subtitles.add(sound.getAsJsonObject().get("subtitle").getAsString());
+                                sound.getAsJsonObject().remove("subtitle");
+                            }
+                        }
+                    }
+                    if (subtitles.isEmpty() || eventObj.has("subtitle")) continue;
+                    if (subtitles.size() == 1) {
+                        String key = subtitles.iterator().next();
+                        if (subtitleLangExists(key)) {
+                            eventObj.addProperty("subtitle", key);
+                            // Vanilla SoundManager only adopts a registration's
+                            // subtitle on first registration or when replace is
+                            // true; later packs merely append sounds to the
+                            // existing WeighedSoundEvents. The legacy mod's own
+                            // sounds.json (subtitle null) registers first, so
+                            // without replace the lifted subtitle is discarded
+                            // even though this pack sits on top. Replace also
+                            // avoids duplicating the carried-over sounds.
+                            eventObj.addProperty("replace", true);
+                            // Legacy Connector rewrites category to
+                            // legacy_category in its translated sounds.json;
+                            // keep that field so replacing its registration
+                            // does not drop the legacy category routing.
+                            if (eventObj.has("category") && !eventObj.has("legacy_category")) {
+                                eventObj.add("legacy_category", eventObj.get("category").deepCopy());
+                            }
+                            lifted++;
+                            for (Map.Entry<String, Map<String, String>> locale : LangHarvest.LANG6.entrySet()) {
+                                String value = locale.getValue().get(key);
+                                if (value != null) modLangPut(namespace, locale.getKey(), key, value);
+                            }
+                            continue;
+                        }
+                        LOG.info("Sound subtitle {}:{} dropped: key {} has no lang entry in any locale",
+                                namespace, event.getKey(), key);
+                    } else {
+                        LOG.info("Sound subtitle {}:{} dropped: {} conflicting inner subtitles {}",
+                                namespace, event.getKey(), subtitles.size(), subtitles);
+                    }
+                    dropped++;
+                }
+                putClient("assets/" + namespace + "/sounds.json", gsonToPlain(root));
+                LOG.info("Lifted sound subtitles for {}: {} event(s) lifted, {} dropped (no lang/conflict)",
+                        namespace, lifted, dropped);
+            }
+        }
+    }
+
+    private static boolean subtitleLangExists(String key) {
+        for (Map<String, String> locale : LangHarvest.LANG6.values()) {
+            if (locale.containsKey(key)) return true;
+        }
+        return false;
+    }
+
+    /** Gson tree to the plain Map/List/scalar shape {@link Json#write} accepts, order preserved. */
+    private static Object gsonToPlain(com.google.gson.JsonElement element) {
+        if (element == null || element.isJsonNull()) return null;
+        if (element.isJsonObject()) {
+            Map<String, Object> out = new LinkedHashMap<>();
+            for (Map.Entry<String, com.google.gson.JsonElement> e : element.getAsJsonObject().entrySet()) {
+                out.put(e.getKey(), gsonToPlain(e.getValue()));
+            }
+            return out;
+        }
+        if (element.isJsonArray()) {
+            List<Object> out = new ArrayList<>();
+            for (com.google.gson.JsonElement e : element.getAsJsonArray()) out.add(gsonToPlain(e));
+            return out;
+        }
+        com.google.gson.JsonPrimitive primitive = element.getAsJsonPrimitive();
+        if (primitive.isBoolean()) return primitive.getAsBoolean();
+        if (primitive.isNumber()) {
+            double value = primitive.getAsDouble();
+            return value == Math.rint(value) && Math.abs(value) < 1.0e15
+                    ? (Object) (long) value : (Object) value;
+        }
+        return primitive.getAsString();
     }
 
     private void writeLang() {

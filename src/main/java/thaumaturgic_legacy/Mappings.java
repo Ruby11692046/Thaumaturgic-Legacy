@@ -156,13 +156,32 @@ public final class Mappings {
 
     // ---------------------------------------------------------------- aspects
 
-    /** Thaumaturge aspect id for a TC4 aspect tag. */
+    /**
+     * Thaumaturge aspect id for a TC4 aspect tag, or null when the tag is not a
+     * usable aspect path (null/blank, or characters ResourceLocation rejects,
+     * e.g. a colon or spaces from malformed NBT). Callers already treat null as
+     * "unresolved"; this must never throw on malformed input.
+     */
     static ResourceLocation aspectId(String tc4Tag) {
-        if (tc4Tag == null) return null;
-        String tag = tc4Tag.toLowerCase(Locale.ROOT);
+        String tag = normalizeAspectTag(tc4Tag);
+        if (tag == null) return null;
         if (tag.equals("tutamen")) return ResourceLocation.fromNamespaceAndPath("thaumaturge", "praemunio");
         if (THAUMATURGE_TAGS.contains(tag)) return ResourceLocation.fromNamespaceAndPath("thaumaturge", tag);
         return ResourceLocation.fromNamespaceAndPath(NS, tag);
+    }
+
+    /** Trimmed lowercase aspect tag, or null when it cannot be a ResourceLocation path. */
+    static String normalizeAspectTag(String tag) {
+        if (tag == null) return null;
+        String normalized = tag.trim().toLowerCase(Locale.ROOT);
+        if (normalized.isEmpty()) return null;
+        for (int i = 0; i < normalized.length(); i++) {
+            char c = normalized.charAt(i);
+            boolean ok = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')
+                    || c == '/' || c == '.' || c == '_' || c == '-';
+            if (!ok) return null;
+        }
+        return normalized;
     }
 
     static boolean isNativeAspect(String tc4Tag) {
@@ -171,10 +190,17 @@ public final class Mappings {
     }
 
     static boolean isPrimal(String tc4Tag) {
-        return tc4Tag != null && PRIMAL_TAGS.contains(tc4Tag.toLowerCase(Locale.ROOT));
+        String tag = normalizeAspectTag(tc4Tag);
+        return tag != null && PRIMAL_TAGS.contains(tag);
     }
 
-    /** TC4 tag for a Thaumaturge aspect id (praemunio maps back to tutamen). */
+    /**
+     * TC4 tag for a Thaumaturge aspect id (praemunio maps back to tutamen).
+     * The namespace is intentionally collapsed: thaumaturge:praemunio and a
+     * generated thaumaturgic_legacy:tutamen are the same TC4 aspect, and TC4's
+     * AspectList is keyed by tag alone. Callers accumulating amounts by tag
+     * must therefore merge (sum), not put-overwrite, or a collision loses amount.
+     */
     static String tc4Tag(ResourceLocation aspectId) {
         if (aspectId == null) return null;
         String path = aspectId.getPath();
