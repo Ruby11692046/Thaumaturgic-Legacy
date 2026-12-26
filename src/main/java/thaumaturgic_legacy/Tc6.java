@@ -993,6 +993,11 @@ final class Tc6 {
         return key == null ? null : key.toString();
     }
 
+    /** Runs a TC6 IScanThing's onSuccess (e.g. ScanGeneric OBSERVATION knowledge). */
+    static void scanThingOnSuccess(Object thing, Object legacyPlayer, Object legacyTarget) {
+        call(thing, "onSuccess", legacyPlayer, legacyTarget);
+    }
+
     static List<Object> scanThings() {
         List<Object> out = new ArrayList<>();
         Object things = getStatic("thaumcraft.api.research.ScanningManager", "things");

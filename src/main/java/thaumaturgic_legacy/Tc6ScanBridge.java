@@ -153,18 +153,22 @@ final class Tc6ScanBridge implements IScannable {
         return reflectiveClaim(server, target);
     }
 
+    private Object legacyTarget(ScanTarget target) {
+        ItemStack carried = target.carriedStack();
+        if (carried != null && !carried.isEmpty()) {
+            return LegacyItems.toLegacy(carried, LegacyVersion.V1_12_2);
+        } else if (target.creature() != null) {
+            return Tc6.legacyEntity(target.creature());
+        } else if (target instanceof ScannedBlock block) {
+            return Tc6.legacyBlockPos(block.pos());
+        }
+        return null;
+    }
+
     private String reflectiveClaim(ServerPlayer player, ScanTarget target) {
         Object legacyPlayer = Tc6.legacyPlayer(player);
         if (legacyPlayer == null) return null;
-        Object legacyTarget = null;
-        ItemStack carried = target.carriedStack();
-        if (carried != null && !carried.isEmpty()) {
-            legacyTarget = LegacyItems.toLegacy(carried, LegacyVersion.V1_12_2);
-        } else if (target.creature() != null) {
-            legacyTarget = Tc6.legacyEntity(target.creature());
-        } else if (target instanceof ScannedBlock block) {
-            legacyTarget = Tc6.legacyBlockPos(block.pos());
-        }
+        Object legacyTarget = legacyTarget(target);
         if (legacyTarget == null) return null;
         for (Object thing : Tc6.scanThings()) {
             String key = Tc6.scanThingResearch(thing, legacyPlayer, legacyTarget);
@@ -192,8 +196,29 @@ final class Tc6ScanBridge implements IScannable {
     @Override
     public void onScanned(Player player, ScanTarget target) {
         if (!(player instanceof ServerPlayer server)) return;
-        String key = claimKey(player, target);
-        if (key != null) Tc6.completeResearch(server, key);
+        // TC6 original (ScanningManager.scanTheThing): every IScanThing claiming
+        // the target runs onSuccess, which for ScanGeneric grants OBSERVATION
+        // knowledge per category (mirrored to the modern side by Tc6Handler).
+        // Run it only for research keys not yet known, so a rescan grants
+        // nothing twice; then complete the claimed key(s) and sync.
+        Object legacyPlayer = Tc6.legacyPlayer(server);
+        Object legacyTarget = legacyPlayer == null ? null : legacyTarget(target);
+        java.util.Set<String> completed = new java.util.HashSet<>();
+        if (legacyTarget != null) {
+            for (Object thing : Tc6.scanThings()) {
+                String key = Tc6.scanThingResearch(thing, legacyPlayer, legacyTarget);
+                if (key == null || completed.contains(key)) continue;
+                if (!Tc6.isResearchKnown(server, key)) {
+                    Tc6.scanThingOnSuccess(thing, legacyPlayer, legacyTarget);
+                }
+                Tc6.completeResearch(server, key);
+                completed.add(key);
+            }
+        }
+        if (completed.isEmpty()) {
+            String key = claimKey(player, target);
+            if (key != null) Tc6.completeResearch(server, key);
+        }
         Tc6Handler.syncResearch(server);
     }
 }
