@@ -2399,15 +2399,38 @@ final class Converter {
         return humanize(base);
     }
 
+    /**
+     * Namespaces whose display names are not legacy-derived: vanilla and
+     * Thaumaturge ship their own lang, and bridge items/entities under
+     * {@code thaumaturgic_legacy} / {@code thaumaturgic_legacy6} are named by
+     * the jar lang, {@code PrimalArrows.contributePackTc4()},
+     * {@code Foci.contributeParts()} and {@code convertWandPartAssets()}.
+     * Feeding bridge items through here synthesized a fallback from the
+     * Legacy Connector view's unlocalized name
+     * ({@code "thaumaturgic_legacy:bow_of_bone"} humanizes to
+     * {@code "Thaumaturgic Legacy:bow Of Bone"}), which entered the
+     * generated lang first and, under the generated pack's first-wins lang
+     * merge, shadowed both the jar lang and the later correct contribution
+     * (card 0my3zbo3f025v2e674f0k4v1l6j0q). The {@code ':'} unloc guard in
+     * the loops below covers the same synthesized-view shape for modern
+     * items in any other namespace; real legacy unlocalized names
+     * ({@code item.*} / {@code tile.*}) never contain a colon, so the
+     * lang-absent humanize fallback for real legacy content is unchanged.
+     */
+    private static boolean isBridgeNamespace(String namespace) {
+        return namespace.equals("minecraft") || namespace.equals("thaumaturge")
+                || namespace.equals(Mappings.NS) || namespace.equals(Mappings6.NS6);
+    }
+
     private void convertLegacyNames() {
         int emitted = 0;
         for (var entry : BuiltInRegistries.ITEM.entrySet()) {
             ResourceLocation id = entry.getKey().location();
-            if (id.getNamespace().equals("minecraft") || id.getNamespace().equals("thaumaturge")) continue;
+            if (isBridgeNamespace(id.getNamespace())) continue;
             var legacy = Mappings.legacyStack(new net.minecraft.world.item.ItemStack(entry.getValue()));
             if (legacy == null) continue;
             String unloc = legacy.getUnlocalizedName();
-            if (unloc == null) continue;
+            if (unloc == null || unloc.contains(":")) continue;
             int meta = legacy.getItemDamage();
             for (String locale : locales()) {
                 String name = legacyName(unloc, meta, locale);
@@ -2421,11 +2444,11 @@ final class Converter {
         }
         for (var entry : BuiltInRegistries.BLOCK.entrySet()) {
             ResourceLocation id = entry.getKey().location();
-            if (id.getNamespace().equals("minecraft") || id.getNamespace().equals("thaumaturge")) continue;
+            if (isBridgeNamespace(id.getNamespace())) continue;
             var legacy = Mappings.legacyStack(new net.minecraft.world.item.ItemStack(entry.getValue()));
             if (legacy == null) continue;
             String unloc = legacy.getUnlocalizedName();
-            if (unloc == null) continue;
+            if (unloc == null || unloc.contains(":")) continue;
             int meta = legacy.getItemDamage();
             for (String locale : locales()) {
                 String name = legacyName(unloc, meta, locale);
@@ -2439,7 +2462,7 @@ final class Converter {
         }
         for (var entry : BuiltInRegistries.ENTITY_TYPE.entrySet()) {
             ResourceLocation id = entry.getKey().location();
-            if (id.getNamespace().equals("minecraft") || id.getNamespace().equals("thaumaturge")) continue;
+            if (isBridgeNamespace(id.getNamespace())) continue;
             String descriptionId = entry.getValue().getDescriptionId();
             for (String locale : locales()) {
                 String name = LangHarvest.legacyEntityName(LangHarvest.LANG, locale, id.getNamespace(), id.getPath());
