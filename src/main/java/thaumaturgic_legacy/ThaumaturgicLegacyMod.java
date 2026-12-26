@@ -50,6 +50,9 @@ public final class ThaumaturgicLegacyMod {
         TrunkRegistration.register(modBus);
         TrunkEvents.register();
         thaumaturgic_legacy6.GirdleRegistration.register(modBus);
+        WorldgenGate.apply("construct");
+        modBus.addListener(this::onCommonSetup);
+        NeoForge.EVENT_BUS.addListener(this::onServerStarting);
         modBus.addListener(this::onAddPackFinders);
         modBus.addListener(this::onBuildTabContents);
         NeoForge.EVENT_BUS.addListener(this::onRegisterCommands);
@@ -68,6 +71,14 @@ public final class ThaumaturgicLegacyMod {
         if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) {
             LensGuiGate.register();
         }
+    }
+
+    private void onCommonSetup(net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent event) {
+        WorldgenGate.apply("commonSetup");
+    }
+
+    private void onServerStarting(net.neoforged.neoforge.event.server.ServerStartingEvent event) {
+        WorldgenGate.apply("serverStarting");
     }
 
     /**
