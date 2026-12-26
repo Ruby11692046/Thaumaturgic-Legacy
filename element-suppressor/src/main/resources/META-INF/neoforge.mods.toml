@@ -1,0 +1,27 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="MIT"
+[[mods]]
+modId="element_suppressor"
+version="0.1.11"
+displayName="Element Suppressor (library)"
+description="Library mod: makes already-registered elements of other mods behave as if they were not there, within per-rule scopes (display / acquire / use / GUI / convert). Registration is never undone; the surface is suppressed instead. Rules come from config/element_suppressor.json and/or the SuppressionRegistry API."
+authors="guest4 (Sister Sync Hub)"
+[[dependencies.element_suppressor]]
+modId="neoforge"
+type="required"
+versionRange="[21.1,)"
+ordering="NONE"
+side="BOTH"
+[[dependencies.element_suppressor]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1]"
+ordering="NONE"
+side="BOTH"
+[[dependencies.element_suppressor]]
+modId="jei"
+type="optional"
+versionRange="[19,)"
+ordering="AFTER"
+side="CLIENT"

@@ -15,7 +15,7 @@ Legacy Connector が旧版jarを変換・実行し、このmodが研究・レシ
 - Thaumaturge 1.1.1（必須）
 - Legacy Connector 0.5.8（必須。CurseForgeには無いためGitHubから入手。
   起動前に `.legacyconnector/quarantine.tsv` を削除すること）
-- element-suppressor 0.1.6（任意。TC4とThaumaturgeで重なる要素の抑制に使う。
+- element-suppressor 0.1.11（任意。ソースは本リポジトリの `element-suppressor/` に収録。TC4とThaumaturgeで重なる要素の抑制に使う。
   デフォルト536ルールはこのmodのjar内からプログラム登録されるため、
   外部configの配置は不要）
 - Thaumcraft 4 本体jarは `mods/1.7.10/`、Thaumcraft 6 本体jarは
