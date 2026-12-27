@@ -211,6 +211,15 @@ public final class Mappings6 {
             ResourceLocation seal = Tc6.sealItemForMeta(data);
             if (seal != null) return seal;
         }
+        if (parsed.getNamespace().equals("thaumcraft") && parsed.getPath().equals("focus")
+                && data >= 0 && data <= 2) {
+            // Blank-focus tiers: the semantic registry ids are focus_1..3 for
+            // metas 0..2, so the _<data> core_map rows carry the registry-id
+            // meaning and the string+data path resolves the tier directly.
+            ResourceLocation tier = ResourceLocation.fromNamespaceAndPath(
+                    "thaumaturge", "focus_" + (data + 1));
+            if (Mappings.itemExists(tier)) return tier;
+        }
         if (data > 0) {
             ResourceLocation withData = ResourceLocation.fromNamespaceAndPath(
                     parsed.getNamespace(), parsed.getPath() + "_" + data);
