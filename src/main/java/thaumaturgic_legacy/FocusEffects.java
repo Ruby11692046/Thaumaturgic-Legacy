@@ -112,6 +112,11 @@ final class FocusEffects {
         return target.block().map(hit -> hit.getBlockPos()).orElseGet(target::blockPos);
     }
 
+    /** Tells the player a stored dislocation/containment payload was handled, not silently dropped. */
+    private static void notifyRestore(ServerPlayer player, String key, String fallback) {
+        player.displayClientMessage(Component.translatableWithFallback(key, fallback), true);
+    }
+
     private static void dislocation(ServerLevel level, ServerPlayer player, SpellTarget target) {
         CompoundTag data = player.getPersistentData();
         if (data.contains(DISLOCATION_KEY)) {
@@ -303,7 +308,15 @@ final class FocusEffects {
             if (entity == null) return;
             Vec3 at = target.position();
             entity.moveTo(at.x, at.y, at.z, player.getYRot(), 0.0f);
-            level.addFreshEntity(entity);
+            if (!level.addFreshEntity(entity)) {
+                // Adding failed (e.g. a live entity with the same UUID already
+                // exists): keep the stored payload so the contained entity is
+                // not lost; it can be restored once the conflict is gone.
+                LOG.warn("Containment restore failed for player {}; payload kept", player.getUUID());
+                notifyRestore(player, "message.thaumaturgic_legacy.containment_restore_failed",
+                        "The stored entity could not be restored here; it remains contained");
+                return;
+            }
             data.remove(CONTAINMENT_KEY);
             return;
         }

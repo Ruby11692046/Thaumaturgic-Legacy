@@ -15,6 +15,7 @@
  "item.thaumaturgic_legacy.wand_cap": "Wand Cap",
  "item.thaumaturgic_legacy.wand_rod": "Wand Rod",
  "message.thaumaturgic_legacy.containment_discarded": "The stored entity could not be restored and has been discarded",
+ "message.thaumaturgic_legacy.containment_restore_failed": "The stored entity could not be restored here; it remains contained",
  "message.thaumaturgic_legacy.dislocation_be_failed": "The stored block's contents could not be restored; cast again to discard it",
  "message.thaumaturgic_legacy.dislocation_discarded": "The stored block could not be restored and has been discarded",
  "research.thaumaturgic_legacy.completed.stage_0": "The old notes end here; the craft itself now belongs to this age.",

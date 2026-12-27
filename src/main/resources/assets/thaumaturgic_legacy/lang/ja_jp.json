@@ -15,6 +15,7 @@
  "item.thaumaturgic_legacy.wand_cap": "杖キャップ",
  "item.thaumaturgic_legacy.wand_rod": "杖ロッド",
  "message.thaumaturgic_legacy.containment_discarded": "保存したエンティティを復元できなかったため破棄した",
+ "message.thaumaturgic_legacy.containment_restore_failed": "保存したエンティティをここでは復元できなかった。封じ込めたまま保持する",
  "message.thaumaturgic_legacy.dislocation_be_failed": "保存したブロックの中身を復元できなかった。もう一度使うと破棄する",
  "message.thaumaturgic_legacy.dislocation_discarded": "保存したブロックを復元できなかったため破棄した",
  "research.thaumaturgic_legacy.completed.stage_0": "旧い記録はここで終わる。その技は今の時代のものになった。",
