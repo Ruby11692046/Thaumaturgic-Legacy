@@ -10,7 +10,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Registers the bridge's default suppression rules (the 536 core-item
+ * Registers the bridge's default suppression rules (the 770 core-item
  * mappings) with element-suppressor, so suppression works even when the
  * user never placed {@code config/element_suppressor.json}. Before this,
  * the external config was the only rule source: placing the jars without

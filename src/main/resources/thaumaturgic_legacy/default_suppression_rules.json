@@ -4383,6 +4383,1806 @@
         "convert"
       ],
       "replacement": "thaumaturge:ring_fancy"
+    },
+    {
+      "target": "thaumcraft_l1710:active_golem_fetter",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:golem_fetter"
+    },
+    {
+      "target": "thaumcraft_l1710:advanced_alchemical_construct",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:advanced_alchemical_construct"
+    },
+    {
+      "target": "thaumcraft_l1710:advanced_node_stabilizer",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:node_stabilizer_advanced"
+    },
+    {
+      "target": "thaumcraft_l1710:air_infused_stone",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:crystal_aer"
+    },
+    {
+      "target": "thaumcraft_l1710:alchemical_centrifuge",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:centrifuge"
+    },
+    {
+      "target": "thaumcraft_l1710:alchemical_construct",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:alchemical_construct"
+    },
+    {
+      "target": "thaumcraft_l1710:amber",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:amber"
+    },
+    {
+      "target": "thaumcraft_l1710:amber_bearing_stone",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:ore_amber"
+    },
+    {
+      "target": "thaumcraft_l1710:amber_bricks",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:amber_brick"
+    },
+    {
+      "target": "thaumcraft_l1710:amulet_of_vis_storage",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:amulet_vis_crafted"
+    },
+    {
+      "target": "thaumcraft_l1710:ancient_rock",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:stone_ancient_rock"
+    },
+    {
+      "target": "thaumcraft_l1710:ancient_stone",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:stone_ancient"
+    },
+    {
+      "target": "thaumcraft_l1710:ancient_stone_pedestal",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:eldritch_pedestal"
+    },
+    {
+      "target": "thaumcraft_l1710:ancient_stone_slab",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:slab_ancient"
+    },
+    {
+      "target": "thaumcraft_l1710:arcane_alembic",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:alembic"
+    },
+    {
+      "target": "thaumcraft_l1710:arcane_bore",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:arcane_bore"
+    },
+    {
+      "target": "thaumcraft_l1710:arcane_bore_base",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:arcane_bore"
+    },
+    {
+      "target": "thaumcraft_l1710:arcane_ear",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:arcane_ear"
+    },
+    {
+      "target": "thaumcraft_l1710:arcane_lamp",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:lamp_arcane"
+    },
+    {
+      "target": "thaumcraft_l1710:arcane_pedestal",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:pedestal_arcane"
+    },
+    {
+      "target": "thaumcraft_l1710:arcane_pressure_plate",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:arcane_pressure_plate"
+    },
+    {
+      "target": "thaumcraft_l1710:arcane_spa",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:spa"
+    },
+    {
+      "target": "thaumcraft_l1710:arcane_stone_block",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:stone_arcane"
+    },
+    {
+      "target": "thaumcraft_l1710:arcane_stone_bricks",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:stone_arcane_brick"
+    },
+    {
+      "target": "thaumcraft_l1710:arcane_worktable",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:arcane_workbench"
+    },
+    {
+      "target": "thaumcraft_l1710:balanced_shard",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:essentia_crystal"
+    },
+    {
+      "target": "thaumcraft_l1710:black_tallow_candle",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:candle_black"
+    },
+    {
+      "target": "thaumcraft_l1710:blazing_rod",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:wand_rod_blaze"
+    },
+    {
+      "target": "thaumcraft_l1710:blazing_staff_core",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:staff_rod_blaze"
+    },
+    {
+      "target": "thaumcraft_l1710:block_of_flesh",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:flesh_block"
+    },
+    {
+      "target": "thaumcraft_l1710:blocklootcrate_abandoned_crate",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:loot_crate_common"
+    },
+    {
+      "target": "thaumcraft_l1710:blocklooturn_old_urn",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:loot_urn_common"
+    },
+    {
+      "target": "thaumcraft_l1710:blue_tallow_candle",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:candle_blue"
+    },
+    {
+      "target": "thaumcraft_l1710:bone_rod",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:wand_rod_bone"
+    },
+    {
+      "target": "thaumcraft_l1710:bone_staff_core",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:staff_rod_bone"
+    },
+    {
+      "target": "thaumcraft_l1710:bowtie",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:golem_bowtie"
+    },
+    {
+      "target": "thaumcraft_l1710:brain_in_a_jar",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:jar_brain"
+    },
+    {
+      "target": "thaumcraft_l1710:brown_tallow_candle",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:candle_brown"
+    },
+    {
+      "target": "thaumcraft_l1710:charged_obsidian_totem",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:obsidian_totem_charged"
+    },
+    {
+      "target": "thaumcraft_l1710:charged_silver_cap",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:wand_cap_silver"
+    },
+    {
+      "target": "thaumcraft_l1710:charged_thaumium_cap",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:wand_cap_thaumium"
+    },
+    {
+      "target": "thaumcraft_l1710:charged_void_metal_cap",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:wand_cap_void"
+    },
+    {
+      "target": "thaumcraft_l1710:cinderpearl",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:cinderpearl"
+    },
+    {
+      "target": "thaumcraft_l1710:compound_recharge_focus",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:arcane_workbench_charger"
+    },
+    {
+      "target": "thaumcraft_l1710:copper_cap",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:wand_cap_copper"
+    },
+    {
+      "target": "thaumcraft_l1710:crimson_cult_banner",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:banner_crimson_cult"
+    },
+    {
+      "target": "thaumcraft_l1710:crimson_rites",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:curio_rites"
+    },
+    {
+      "target": "thaumcraft_l1710:crusted_stone",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:taint_crust"
+    },
+    {
+      "target": "thaumcraft_l1710:cyan_tallow_candle",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:candle_cyan"
+    },
+    {
+      "target": "thaumcraft_l1710:deconstruction_table",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:deconstruction_table"
+    },
+    {
+      "target": "thaumcraft_l1710:directional_essentia_tube",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:tube_oneway"
+    },
+    {
+      "target": "thaumcraft_l1710:earth_arrow",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturgic_legacy:primal_arrow_terra"
+    },
+    {
+      "target": "thaumcraft_l1710:earth_crystal_cluster",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:crystal_terra"
+    },
+    {
+      "target": "thaumcraft_l1710:earth_infused_stone",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:crystal_terra"
+    },
+    {
+      "target": "thaumcraft_l1710:earth_shard",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:essentia_crystal"
+    },
+    {
+      "target": "thaumcraft_l1710:eldritch_obelisk_placer",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:eldritch_obelisk"
+    },
+    {
+      "target": "thaumcraft_l1710:enchanted_fabric",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:fabric"
+    },
+    {
+      "target": "thaumcraft_l1710:entropy_arrow",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturgic_legacy:primal_arrow_perditio"
+    },
+    {
+      "target": "thaumcraft_l1710:entropy_crystal_cluster",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:crystal_perditio"
+    },
+    {
+      "target": "thaumcraft_l1710:entropy_infused_stone",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:crystal_perditio"
+    },
+    {
+      "target": "thaumcraft_l1710:entropy_shard",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:essentia_crystal"
+    },
+    {
+      "target": "thaumcraft_l1710:essentia_buffer",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:tube_buffer"
+    },
+    {
+      "target": "thaumcraft_l1710:essentia_crystallizer",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:essentia_crystalizer"
+    },
+    {
+      "target": "thaumcraft_l1710:essentia_mirror",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:mirror_essentia"
+    },
+    {
+      "target": "thaumcraft_l1710:essentia_valve",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:tube_valve"
+    },
+    {
+      "target": "thaumcraft_l1710:ethereal_bloom",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:ethereal_bloom"
+    },
+    {
+      "target": "thaumcraft_l1710:fez",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:golem_fez"
+    },
+    {
+      "target": "thaumcraft_l1710:filtered_essentia_tube",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:tube_filter"
+    },
+    {
+      "target": "thaumcraft_l1710:fire_arrow",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturgic_legacy:primal_arrow_ignis"
+    },
+    {
+      "target": "thaumcraft_l1710:fire_crystal_cluster",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:crystal_ignis"
+    },
+    {
+      "target": "thaumcraft_l1710:fire_infused_stone",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:crystal_ignis"
+    },
+    {
+      "target": "thaumcraft_l1710:fire_shard",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:essentia_crystal"
+    },
+    {
+      "target": "thaumcraft_l1710:flux_scrubber",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:flux_scrubber"
+    },
+    {
+      "target": "thaumcraft_l1710:focal_manipulator",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:focal_manipulator"
+    },
+    {
+      "target": "thaumcraft_l1710:glowing_crusted_stone",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:eldritch_crust_glowing"
+    },
+    {
+      "target": "thaumcraft_l1710:gold_arcane_key",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:arcane_key_gold"
+    },
+    {
+      "target": "thaumcraft_l1710:gold_cap",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:wand_cap_gold"
+    },
+    {
+      "target": "thaumcraft_l1710:golem_animation_core",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:seal_empty"
+    },
+    {
+      "target": "thaumcraft_l1710:golem_animation_core_10",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:seal_stock"
+    },
+    {
+      "target": "thaumcraft_l1710:golem_animation_core_2",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:seal_pickup"
+    },
+    {
+      "target": "thaumcraft_l1710:golem_animation_core_3",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:seal_harvest"
+    },
+    {
+      "target": "thaumcraft_l1710:golem_animation_core_4",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:seal_guard"
+    },
+    {
+      "target": "thaumcraft_l1710:golem_animation_core_7",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:seal_lumber"
+    },
+    {
+      "target": "thaumcraft_l1710:golem_animation_core_8",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:seal_use"
+    },
+    {
+      "target": "thaumcraft_l1710:golem_animation_core_9",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:seal_butcher"
+    },
+    {
+      "target": "thaumcraft_l1710:golem_fetter",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:golem_fetter"
+    },
+    {
+      "target": "thaumcraft_l1710:gray_tallow_candle",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:candle_gray"
+    },
+    {
+      "target": "thaumcraft_l1710:greatwood_leaves",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:leaves_greatwood"
+    },
+    {
+      "target": "thaumcraft_l1710:greatwood_planks",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:plank_greatwood"
+    },
+    {
+      "target": "thaumcraft_l1710:greatwood_staff_core",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:staff_rod_greatwood"
+    },
+    {
+      "target": "thaumcraft_l1710:green_tallow_candle",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:candle_green"
+    },
+    {
+      "target": "thaumcraft_l1710:icy_rod",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:wand_rod_ice"
+    },
+    {
+      "target": "thaumcraft_l1710:icy_staff_core",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:staff_rod_ice"
+    },
+    {
+      "target": "thaumcraft_l1710:inert_silver_cap",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:wand_cap_silver_inert"
+    },
+    {
+      "target": "thaumcraft_l1710:inert_thaumium_cap",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:wand_cap_thaumium_inert"
+    },
+    {
+      "target": "thaumcraft_l1710:inert_void_metal_cap",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:wand_cap_void_inert"
+    },
+    {
+      "target": "thaumcraft_l1710:infusion_pillar",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:pillar_arcane"
+    },
+    {
+      "target": "thaumcraft_l1710:item_grate",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:item_grate"
+    },
+    {
+      "target": "thaumcraft_l1710:itemgolemcore_golem_animation_core",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:seal_blank"
+    },
+    {
+      "target": "thaumcraft_l1710:jar_label",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:label"
+    },
+    {
+      "target": "thaumcraft_l1710:knowledge_fragment",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:curio_knowledge"
+    },
+    {
+      "target": "thaumcraft_l1710:lamp_of_fertility",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:lamp_fertility"
+    },
+    {
+      "target": "thaumcraft_l1710:lamp_of_growth",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:lamp_growth"
+    },
+    {
+      "target": "thaumcraft_l1710:light_blue_tallow_candle",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:candle_light_blue"
+    },
+    {
+      "target": "thaumcraft_l1710:light_gray_tallow_candle",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:candle_light_gray"
+    },
+    {
+      "target": "thaumcraft_l1710:lime_tallow_candle",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:candle_lime"
+    },
+    {
+      "target": "thaumcraft_l1710:magenta_tallow_candle",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:candle_magenta"
+    },
+    {
+      "target": "thaumcraft_l1710:magic_tallow",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:tallow"
+    },
+    {
+      "target": "thaumcraft_l1710:mirrored_glass",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:mirrored_glass"
+    },
+    {
+      "target": "thaumcraft_l1710:mnemonic_matrix",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:brain_box"
+    },
+    {
+      "target": "thaumcraft_l1710:mundane_belt",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:girdle_mundane"
+    },
+    {
+      "target": "thaumcraft_l1710:mundane_ring",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:ring_mundane"
+    },
+    {
+      "target": "thaumcraft_l1710:native_cinnabar_cluster",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:cluster_cinnabar"
+    },
+    {
+      "target": "thaumcraft_l1710:native_copper_cluster",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:cluster_copper"
+    },
+    {
+      "target": "thaumcraft_l1710:native_gold_cluster",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:cluster_gold"
+    },
+    {
+      "target": "thaumcraft_l1710:native_iron_cluster",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:cluster_iron"
+    },
+    {
+      "target": "thaumcraft_l1710:nitor",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:nitor_white"
+    },
+    {
+      "target": "thaumcraft_l1710:node_in_a_jar",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:jar_node"
+    },
+    {
+      "target": "thaumcraft_l1710:node_stabilizer",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:node_stabilizer"
+    },
+    {
+      "target": "thaumcraft_l1710:node_transducer",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:node_transducer"
+    },
+    {
+      "target": "thaumcraft_l1710:obsidian_rod",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:wand_rod_obsidian"
+    },
+    {
+      "target": "thaumcraft_l1710:obsidian_staff_core",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:staff_rod_obsidian"
+    },
+    {
+      "target": "thaumcraft_l1710:obsidian_tile",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:obsidian_tile"
+    },
+    {
+      "target": "thaumcraft_l1710:orange_tallow_candle",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:candle_orange"
+    },
+    {
+      "target": "thaumcraft_l1710:order_arrow",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturgic_legacy:primal_arrow_ordo"
+    },
+    {
+      "target": "thaumcraft_l1710:order_crystal_cluster",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:crystal_ordo"
+    },
+    {
+      "target": "thaumcraft_l1710:order_infused_stone",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:crystal_ordo"
+    },
+    {
+      "target": "thaumcraft_l1710:order_shard",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:essentia_crystal"
+    },
+    {
+      "target": "thaumcraft_l1710:paving_stone_of_travel",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:paving_stone_travel"
+    },
+    {
+      "target": "thaumcraft_l1710:paving_stone_of_warding",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:paving_stone_barrier"
+    },
+    {
+      "target": "thaumcraft_l1710:phial_of_essentia",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:phial"
+    },
+    {
+      "target": "thaumcraft_l1710:pink_tallow_candle",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:candle_pink"
+    },
+    {
+      "target": "thaumcraft_l1710:primal_charm",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:primal_charm"
+    },
+    {
+      "target": "thaumcraft_l1710:primordial_pearl",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:primordial_pearl"
+    },
+    {
+      "target": "thaumcraft_l1710:purple_tallow_candle",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:candle_purple"
+    },
+    {
+      "target": "thaumcraft_l1710:quartz_rod",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:wand_rod_quartz"
+    },
+    {
+      "target": "thaumcraft_l1710:quartz_staff_core",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:staff_rod_quartz"
+    },
+    {
+      "target": "thaumcraft_l1710:quicksilver",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:quicksilver"
+    },
+    {
+      "target": "thaumcraft_l1710:quicksilver_drop",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:nugget_quicksilver"
+    },
+    {
+      "target": "thaumcraft_l1710:rare_treasure",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:loot_bag_rare"
+    },
+    {
+      "target": "thaumcraft_l1710:red_tallow_candle",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:candle_red"
+    },
+    {
+      "target": "thaumcraft_l1710:reed_rod",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:wand_rod_reed"
+    },
+    {
+      "target": "thaumcraft_l1710:reed_staff_core",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:staff_rod_reed"
+    },
+    {
+      "target": "thaumcraft_l1710:restricted_essentia_tube",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:tube_restrict"
+    },
+    {
+      "target": "thaumcraft_l1710:runed_tablet",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:runed_tablet"
+    },
+    {
+      "target": "thaumcraft_l1710:runic_matrix",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:infusion_matrix"
+    },
+    {
+      "target": "thaumcraft_l1710:salis_mundus",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:salis_mundus"
+    },
+    {
+      "target": "thaumcraft_l1710:shimmerleaf",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:shimmerleaf"
+    },
+    {
+      "target": "thaumcraft_l1710:silverwood",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:leaves_silverwood"
+    },
+    {
+      "target": "thaumcraft_l1710:silverwood_leaves",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:leaves_silverwood"
+    },
+    {
+      "target": "thaumcraft_l1710:silverwood_log",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:log_silverwood"
+    },
+    {
+      "target": "thaumcraft_l1710:silverwood_planks",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:plank_silverwood"
+    },
+    {
+      "target": "thaumcraft_l1710:silverwood_rod",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:wand_rod_silverwood"
+    },
+    {
+      "target": "thaumcraft_l1710:silverwood_sapling",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:sapling_silverwood"
+    },
+    {
+      "target": "thaumcraft_l1710:silverwood_slab",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:slab_silverwood"
+    },
+    {
+      "target": "thaumcraft_l1710:silverwood_staff_core",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:staff_rod_silverwood"
+    },
+    {
+      "target": "thaumcraft_l1710:spectacles",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:golem_glasses"
+    },
+    {
+      "target": "thaumcraft_l1710:spore_stalk",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:taint_spore_stalk"
+    },
+    {
+      "target": "thaumcraft_l1710:staff_core_of_the_primal",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:staff_rod_primal"
+    },
+    {
+      "target": "thaumcraft_l1710:taint_tendril",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:taint_tendril"
+    },
+    {
+      "target": "thaumcraft_l1710:tainted_goo",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:tainted_goo"
+    },
+    {
+      "target": "thaumcraft_l1710:tainted_grass",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:taint_soil"
+    },
+    {
+      "target": "thaumcraft_l1710:tainted_plant",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:taint_fibre"
+    },
+    {
+      "target": "thaumcraft_l1710:tainted_soil",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:taint_soil"
+    },
+    {
+      "target": "thaumcraft_l1710:tallow_block",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:tallow_block"
+    },
+    {
+      "target": "thaumcraft_l1710:thaumatorium",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:thaumatorium"
+    },
+    {
+      "target": "thaumcraft_l1710:thaumium_block",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:metal_thaumium"
+    },
+    {
+      "target": "thaumcraft_l1710:thaumium_ingot",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:ingot_thaumium"
+    },
+    {
+      "target": "thaumcraft_l1710:thaumium_nugget",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:nugget_thaumium"
+    },
+    {
+      "target": "thaumcraft_l1710:uncommon_treasure",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:loot_bag_uncommon"
+    },
+    {
+      "target": "thaumcraft_l1710:vis_charge_relay",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:vis_relay"
+    },
+    {
+      "target": "thaumcraft_l1710:vis_filter",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:filter"
+    },
+    {
+      "target": "thaumcraft_l1710:vis_relay",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:vis_relay"
+    },
+    {
+      "target": "thaumcraft_l1710:vishroom",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:vishroom"
+    },
+    {
+      "target": "thaumcraft_l1710:visor",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:golem_visor"
+    },
+    {
+      "target": "thaumcraft_l1710:void_jar",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:jar_void"
+    },
+    {
+      "target": "thaumcraft_l1710:void_metal_ingot",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:ingot_void"
+    },
+    {
+      "target": "thaumcraft_l1710:void_metal_nugget",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:nugget_void"
+    },
+    {
+      "target": "thaumcraft_l1710:void_seed",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:void_seed"
+    },
+    {
+      "target": "thaumcraft_l1710:wand_recharge_pedestal",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:recharge_pedestal"
+    },
+    {
+      "target": "thaumcraft_l1710:warded_glass",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:warded_glass"
+    },
+    {
+      "target": "thaumcraft_l1710:water_arrow",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturgic_legacy:primal_arrow_aqua"
+    },
+    {
+      "target": "thaumcraft_l1710:water_crystal_cluster",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:crystal_aqua"
+    },
+    {
+      "target": "thaumcraft_l1710:water_infused_stone",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:crystal_aqua"
+    },
+    {
+      "target": "thaumcraft_l1710:water_shard",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:essentia_crystal"
+    },
+    {
+      "target": "thaumcraft_l1710:yellow_tallow_candle",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:candle_yellow"
+    },
+    {
+      "target": "thaumcraft_l1710:zombie_brain_defunct",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:brain"
+    },
+    {
+      "target": "thaumcraft:ancient",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:curio_ancient"
+    },
+    {
+      "target": "thaumcraft:brass",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:ingot_brass"
+    },
+    {
+      "target": "thaumcraft:breaker",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:seal_breaker"
+    },
+    {
+      "target": "thaumcraft:breaker_advanced",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:seal_breaker_advanced"
+    },
+    {
+      "target": "thaumcraft:butcher",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:seal_butcher"
+    },
+    {
+      "target": "thaumcraft:cinnabar",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:cluster_cinnabar"
+    },
+    {
+      "target": "thaumcraft:cluster_quartz",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:cluster_quartz"
+    },
+    {
+      "target": "thaumcraft:eldritch",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:curio_eldritch"
+    },
+    {
+      "target": "thaumcraft:empty_advanced",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:seal_empty_advanced"
+    },
+    {
+      "target": "thaumcraft:fill",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:seal_fill"
+    },
+    {
+      "target": "thaumcraft:fill_advanced",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:seal_fill_advanced"
+    },
+    {
+      "target": "thaumcraft:focus_3",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:focus_3"
+    },
+    {
+      "target": "thaumcraft:gold",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:cluster_gold"
+    },
+    {
+      "target": "thaumcraft:guard",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:seal_guard"
+    },
+    {
+      "target": "thaumcraft:guard_advanced",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:seal_guard_advanced"
+    },
+    {
+      "target": "thaumcraft:harvest",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:seal_harvest"
+    },
+    {
+      "target": "thaumcraft:iron",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:plate_iron"
+    },
+    {
+      "target": "thaumcraft:knowledge",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:curio_knowledge"
+    },
+    {
+      "target": "thaumcraft:lumber",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:seal_lumber"
+    },
+    {
+      "target": "thaumcraft:nugget_brass",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:nugget_brass"
+    },
+    {
+      "target": "thaumcraft:pickup",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:seal_pickup"
+    },
+    {
+      "target": "thaumcraft:pickup_advanced",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:seal_pickup_advanced"
+    },
+    {
+      "target": "thaumcraft:plate_thaumium",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:plate_thaumium"
+    },
+    {
+      "target": "thaumcraft:plate_void",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:plate_void"
+    },
+    {
+      "target": "thaumcraft:preserved",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:curio_preserved"
+    },
+    {
+      "target": "thaumcraft:provider",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:seal_provider"
+    },
+    {
+      "target": "thaumcraft:quartz",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:nugget_quartz"
+    },
+    {
+      "target": "thaumcraft:rare",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:loot_bag_rare"
+    },
+    {
+      "target": "thaumcraft:rites",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:curio_rites"
+    },
+    {
+      "target": "thaumcraft:seal_empty",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:seal_empty"
+    },
+    {
+      "target": "thaumcraft:stock",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:seal_stock"
+    },
+    {
+      "target": "thaumcraft:thaumium",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:nugget_thaumium"
+    },
+    {
+      "target": "thaumcraft:twisted",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:curio_twisted"
+    },
+    {
+      "target": "thaumcraft:uncommon",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:loot_bag_uncommon"
+    },
+    {
+      "target": "thaumcraft:use",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:seal_use"
+    },
+    {
+      "target": "thaumcraft:void",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:ingot_void"
+    },
+    {
+      "target": "thaumcraft:focus_1",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:focus_1"
+    },
+    {
+      "target": "thaumcraft:focus_2",
+      "scopes": [
+        "display",
+        "convert"
+      ],
+      "replacement": "thaumaturge:focus_2"
     }
   ]
 }
