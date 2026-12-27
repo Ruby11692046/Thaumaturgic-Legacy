@@ -2712,7 +2712,24 @@ final class Converter6 {
             List<Object> scanned = new ArrayList<>();
             for (Tc6.ItemRef obtain : stage.obtain()) {
                 String key = scannedKeyForRef(obtain);
-                if (key != null) scanned.add(key);
+                if (key != null) {
+                    scanned.add(key);
+                    if (obtain.count() > 1) {
+                        // A scanned requirement is a boolean research key
+                        // (deduped into required_research below), so an
+                        // obtain count cannot be represented; converting it
+                        // to a craft amount would change obtain semantics.
+                        // Keep the single scanned gate and make the
+                        // collapse visible instead of dropping it silently.
+                        Mappings.logOnce("tc6obtaincount:" + entry.key() + ":" + key,
+                                "TC6 obtain requirement {} x{} of {} stage {} collapsed to a single scanned requirement {}; count is not represented",
+                                obtain, obtain.count(), entry.key(), i, key);
+                    }
+                } else {
+                    Mappings.logOnce("tc6obtain:" + entry.key() + ":" + obtain,
+                            "TC6 obtain requirement {} of {} stage {} could not be resolved; omitted",
+                            obtain, entry.key(), i);
+                }
             }
             if (i == 0) {
                 for (String parent : scannedParents) scanned.add(parent);
@@ -2788,7 +2805,13 @@ final class Converter6 {
                 ResourceLocation resolved = Mappings6.isTriggerKey(requirement)
                         ? scannedLocation(requirement)
                         : Mappings6.resolveResearch6(requirement);
-                if (resolved != null) required.add(resolved.toString());
+                if (resolved != null) {
+                    required.add(resolved.toString());
+                } else {
+                    Mappings.logOnce("tc6addendumreq:" + requirement,
+                            "TC6 addendum requirement {} of {} addendum {} could not be resolved; omitted (addendum will show earlier than the original)",
+                            requirement, entry.key(), i);
+                }
             }
             if (!required.isEmpty()) json.put("required_research", required);
             addenda.add(json);
