@@ -183,6 +183,28 @@ final class LegacyEssentia6 {
         return capacity < 0 ? 0 : Math.min(amount, Math.max(0, capacity - Math.max(0, heldTotal)));
     }
 
+    /**
+     * Single-aspect tiles (jar/alembic) carry an aspect field (and alembics
+     * an aspectFilter); doesContainerAccept alone does not reject a
+     * different aspect there, but the real insert does, so a simulate must
+     * not promise it. Tiles without those fields (multi-aspect reservoirs
+     * etc.) are left to doesContainerAccept.
+     */
+    private static boolean acceptsAspect(Object tile, Holder<IAspect> aspect) {
+        if (aspect == null) return false;
+        String requested = aspect.value().tag().equals("praemunio") ? "tutamen" : aspect.value().tag();
+        for (String field : new String[] {"aspect", "aspectFilter"}) {
+            try {
+                Object value = LegacyAccess.getField(tile, field);
+                if (value == null) continue;
+                Object tag = LegacyAccess.invoke(value, "getTag");
+                if (tag instanceof String t && !t.equals(requested)) return false;
+            } catch (Throwable ignored) {
+            }
+        }
+        return true;
+    }
+
     private static int intResult(Object value) {
         return value instanceof Number n ? n.intValue() : 0;
     }
@@ -291,7 +313,7 @@ final class LegacyEssentia6 {
         public int insert(Holder<IAspect> aspect, int amount, Direction side, boolean simulate) {
             Object tc6 = aspect(aspect);
             if (tc6 == null || amount <= 0 || !boolResult(LegacyAccess.invoke(tile, "doesContainerAccept", tc6))) return 0;
-            if (simulate) return simulateRoom(tile, totalHeld(tile), amount);
+            if (simulate) return acceptsAspect(tile, aspect) ? simulateRoom(tile, totalHeld(tile), amount) : 0;
             int leftover = intResult(LegacyAccess.invoke(tile, "addToContainer", tc6, amount));
             return Math.min(amount, Math.max(0, amount - leftover));
         }
@@ -300,7 +322,7 @@ final class LegacyEssentia6 {
         public int roomFor(Holder<IAspect> aspect, Direction side) {
             Object tc6 = aspect(aspect);
             if (tc6 == null || !boolResult(LegacyAccess.invoke(tile, "doesContainerAccept", tc6))) return 0;
-            return simulateRoom(tile, totalHeld(tile), Integer.MAX_VALUE);
+            return acceptsAspect(tile, aspect) ? simulateRoom(tile, totalHeld(tile), Integer.MAX_VALUE) : 0;
         }
 
         @Override
@@ -378,7 +400,7 @@ final class LegacyEssentia6 {
         public int insert(Holder<IAspect> aspect, int amount, boolean simulate) {
             Object tc6 = aspect(aspect);
             if (tc6 == null || amount <= 0 || !boolResult(LegacyAccess.invoke(tile, "doesContainerAccept", tc6))) return 0;
-            if (simulate) return simulateRoom(tile, totalHeld(tile), amount);
+            if (simulate) return acceptsAspect(tile, aspect) ? simulateRoom(tile, totalHeld(tile), amount) : 0;
             int leftover = intResult(LegacyAccess.invoke(tile, "addToContainer", tc6, amount));
             int added = Math.min(amount, Math.max(0, amount - leftover));
             if (added > 0) REVISION.incrementAndGet();
