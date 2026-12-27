@@ -7,6 +7,7 @@ import com.leclowndu93150.thaumaturge.api.essentia.IAspectQuery;
 import com.leclowndu93150.thaumaturge.api.essentia.IEssentiaConduit;
 import com.leclowndu93150.thaumaturge.api.essentia.IEssentiaStorage;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.concurrent.atomic.AtomicLong;
 import legacyconnector.v1_7_10.net.minecraftforge.common.util.ForgeDirection;
 import net.minecraft.core.Direction;
@@ -31,16 +32,19 @@ final class LegacyEssentia {
             if (LegacyAccess.isInstance(tile, "thaumcraft.api.aspects.IEssentiaTransport")) {
                 return new TransportConduit(tile, host);
             }
-            if (LegacyAccess.isInstance(tile, "thaumcraft.api.aspects.IAspectContainer")) {
+            if (!isCrucible(tile)
+                    && LegacyAccess.isInstance(tile, "thaumcraft.api.aspects.IAspectContainer")) {
                 return new ContainerConduit(tile, host);
             }
             return null;
         });
         caps.forAnyTile(EssentiaCapabilities.STORAGE, (tile, side, host) ->
-                LegacyAccess.isInstance(tile, "thaumcraft.api.aspects.IAspectContainer")
+                !isCrucible(tile)
+                        && LegacyAccess.isInstance(tile, "thaumcraft.api.aspects.IAspectContainer")
                         ? new ContainerStorage(tile, host) : null);
         caps.forAnyTile(EssentiaCapabilities.ASPECT_QUERY, (tile, side, host) ->
-                LegacyAccess.isInstance(tile, "thaumcraft.api.aspects.IAspectContainer")
+                !isCrucible(tile)
+                        && LegacyAccess.isInstance(tile, "thaumcraft.api.aspects.IAspectContainer")
                         ? new ContainerQuery(tile, host) : null);
     }
 
@@ -81,6 +85,81 @@ final class LegacyEssentia {
         return total;
     }
 
+    private static Map<String, Integer> positiveAmounts(Object tile) {
+        Map<String, Integer> out = new TreeMap<>();
+        for (Map.Entry<String, Integer> e
+                : Tc4.aspectMap(LegacyAccess.invoke(tile, "getAspects")).entrySet()) {
+            if (e.getValue() > 0) out.merge(e.getKey(), e.getValue(), Integer::sum);
+        }
+        return out;
+    }
+
+    private static int totalHeld(Object tile) {
+        int total = 0;
+        for (int amount : positiveAmounts(tile).values()) total += amount;
+        return total;
+    }
+
+    /** First positive entry in tag order; heldAspect/heldAmount both read this. */
+    private static Map.Entry<String, Integer> heldEntry(Object tile) {
+        Map<String, Integer> amounts = positiveAmounts(tile);
+        return amounts.isEmpty() ? null : amounts.entrySet().iterator().next();
+    }
+
+    private static boolean hasSimpleName(Object tile, String simpleName) {
+        for (Class<?> cls = tile == null ? null : tile.getClass(); cls != null; cls = cls.getSuperclass()) {
+            if (cls.getSimpleName().equals(simpleName)) return true;
+        }
+        return false;
+    }
+
+    /**
+     * The original crucible is an IAspectContainer stub: doesContainerAccept
+     * is true but addToContainer does nothing and reports leftover 0, so
+     * exposing it as storage/conduit makes inserted essentia vanish. It is
+     * not an essentia sink in the original, so do not expose it at all.
+     */
+    private static boolean isCrucible(Object tile) {
+        return hasSimpleName(tile, "TileCrucible");
+    }
+
+    /**
+     * Best-effort essentia capacity, or -1 when unknown (guest4 patch
+     * 0my22a0as + CAPACITY probe 0my2l07n64). IAspectContainer /
+     * IEssentiaTransport expose no capacity, so probe the field/method
+     * names jar-like tiles carry (TC4 jar/alembic maxAmount, TC6 jar
+     * static CAPACITY=250, TC6 alembic maxAmount).
+     */
+    private static int capacity(Object tile) {
+        for (String field : new String[] {"maxAmount", "CAPACITY", "capacity", "maxEssentia", "essentiaCapacity"}) {
+            try {
+                Object value = LegacyAccess.getField(tile, field);
+                if (value instanceof Number n && n.intValue() > 0) return n.intValue();
+            } catch (Throwable ignored) {
+            }
+        }
+        for (String method : new String[] {"getMaxAmount", "getCapacity", "getEssentiaCapacity", "getMaxEssentia"}) {
+            try {
+                Object value = LegacyAccess.invoke(tile, method);
+                if (value instanceof Number n && n.intValue() > 0) return n.intValue();
+            } catch (Throwable ignored) {
+            }
+        }
+        return -1;
+    }
+
+    /**
+     * How much a simulate insert may promise: free capacity when known,
+     * otherwise 0 (real insert unchanged). The void jar is the original
+     * exception: it accepts everything and voids the excess, and its real
+     * insert reports the full amount, so simulate matches it.
+     */
+    private static int simulateRoom(Object tile, int heldTotal, int amount) {
+        if (hasSimpleName(tile, "TileJarFillableVoid")) return amount;
+        int capacity = capacity(tile);
+        return capacity < 0 ? 0 : Math.min(amount, Math.max(0, capacity - Math.max(0, heldTotal)));
+    }
+
     private static int intResult(Object value) {
         return value instanceof Number n ? n.intValue() : 0;
     }
@@ -90,7 +169,7 @@ final class LegacyEssentia {
     }
 
     /** TC4 IEssentiaTransport as a Thaumaturge conduit (through the deprecated transport bridge). */
-    @SuppressWarnings("deprecation")
+    @SuppressWarnings({"deprecation", "removal"})
     private static final class TransportConduit implements com.leclowndu93150.thaumaturge.api.essentia.IEssentiaTransport {
         private final Object tile;
         private final BlockEntity host;
@@ -117,9 +196,16 @@ final class LegacyEssentia {
         @Override
         public int addEssentia(Holder<IAspect> type, int count, Direction side, boolean simulate) {
             if (!simulate) return addEssentia(type, count, side);
-            if (count <= 0 || !canInputFrom(side)) return 0;
+            if (count <= 0) return 0;
+            return Math.min(count, spaceFor(type, side));
+        }
+
+        @Override
+        public int spaceFor(Holder<IAspect> type, Direction side) {
+            if (type == null || !canInputFrom(side)) return 0;
             Holder<IAspect> held = getEssentiaType(side);
-            return held == null || held.equals(type) ? count : 0;
+            if (held != null && !held.equals(type)) return 0;
+            return simulateRoom(tile, getEssentiaAmount(side), Integer.MAX_VALUE);
         }
 
         @Override
@@ -182,9 +268,16 @@ final class LegacyEssentia {
         public int insert(Holder<IAspect> aspect, int amount, Direction side, boolean simulate) {
             Object tc4 = aspect(aspect);
             if (tc4 == null || amount <= 0 || !boolResult(LegacyAccess.invoke(tile, "doesContainerAccept", tc4))) return 0;
-            if (simulate) return amount;
+            if (simulate) return simulateRoom(tile, totalHeld(tile), amount);
             int leftover = intResult(LegacyAccess.invoke(tile, "addToContainer", tc4, amount));
-            return Math.max(0, amount - leftover);
+            return Math.min(amount, Math.max(0, amount - leftover));
+        }
+
+        @Override
+        public int roomFor(Holder<IAspect> aspect, Direction side) {
+            Object tc4 = aspect(aspect);
+            if (tc4 == null || !boolResult(LegacyAccess.invoke(tile, "doesContainerAccept", tc4))) return 0;
+            return simulateRoom(tile, totalHeld(tile), Integer.MAX_VALUE);
         }
 
         @Override
@@ -200,19 +293,15 @@ final class LegacyEssentia {
 
         @Override
         public Holder<IAspect> heldAspect(Direction side) {
-            for (Map.Entry<String, Integer> e : Tc4.aspectMap(LegacyAccess.invoke(tile, "getAspects")).entrySet()) {
-                if (e.getValue() > 0) return Mappings.holder(registry(host), e.getKey());
-            }
-            return null;
+            Map.Entry<String, Integer> held = heldEntry(tile);
+            return held == null ? null : Mappings.holder(registry(host), held.getKey());
         }
 
         @Override
         public int heldAmount(Direction side) {
-            int total = 0;
-            for (int amount : Tc4.aspectMap(LegacyAccess.invoke(tile, "getAspects")).values()) {
-                total += Math.max(0, amount);
-            }
-            return total;
+            Map.Entry<String, Integer> held = heldEntry(tile);
+            if (held == null || Mappings.holder(registry(host), held.getKey()) == null) return 0;
+            return held.getValue();
         }
 
         @Override
@@ -266,9 +355,9 @@ final class LegacyEssentia {
         public int insert(Holder<IAspect> aspect, int amount, boolean simulate) {
             Object tc4 = aspect(aspect);
             if (tc4 == null || amount <= 0 || !boolResult(LegacyAccess.invoke(tile, "doesContainerAccept", tc4))) return 0;
-            if (simulate) return amount;
+            if (simulate) return simulateRoom(tile, totalHeld(tile), amount);
             int leftover = intResult(LegacyAccess.invoke(tile, "addToContainer", tc4, amount));
-            int added = Math.max(0, amount - leftover);
+            int added = Math.min(amount, Math.max(0, amount - leftover));
             if (added > 0) REVISION.incrementAndGet();
             return added;
         }
