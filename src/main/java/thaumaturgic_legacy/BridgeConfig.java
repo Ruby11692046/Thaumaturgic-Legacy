@@ -29,6 +29,7 @@ public final class BridgeConfig {
     private static final boolean TC6_ENABLED = flag("tc6Enabled", false);
     private static final boolean REGISTER_DEFAULT_SUPPRESSION_RULES =
             flag("registerDefaultSuppressionRules", true);
+    private static final boolean TC4_WORLDGEN_ENABLED = flag("tc4WorldgenEnabled", false);
 
     private BridgeConfig() {}
 
@@ -38,6 +39,15 @@ public final class BridgeConfig {
 
     public static boolean registerDefaultSuppressionRules() {
         return REGISTER_DEFAULT_SUPPRESSION_RULES;
+    }
+
+    /**
+     * Explicit opt-in restoring TC4 world generation that duplicates
+     * Thaumaturge generation. Default false: WorldgenGate stops the TC4
+     * side regardless of thaumcraft_world.cfg values.
+     */
+    public static boolean tc4WorldgenEnabled() {
+        return TC4_WORLDGEN_ENABLED;
     }
 
     private static boolean flag(String key, boolean defaultValue) {
@@ -63,6 +73,10 @@ public final class BridgeConfig {
                         # config/element_suppressor.json. Set false to rely on that
                         # config only (individual rules: use exempt rules there).
                         registerDefaultSuppressionRules=true
+                        # TC4 world generation duplicating Thaumaturge generation
+                        # (biomes, greatwood/silverwood, nodes, ores, structures):
+                        # stopped by default; set true to restore TC4 generation.
+                        tc4WorldgenEnabled=false
                         """);
                 return properties;
             }
@@ -71,7 +85,8 @@ public final class BridgeConfig {
             }
         } catch (Exception e) {
             LOG.warn("Could not read thaumaturgic_legacy.properties; defaults apply "
-                    + "(tc6Enabled=false, registerDefaultSuppressionRules=true)", e);
+                    + "(tc6Enabled=false, registerDefaultSuppressionRules=true, "
+                    + "tc4WorldgenEnabled=false)", e);
         }
         return properties;
     }
