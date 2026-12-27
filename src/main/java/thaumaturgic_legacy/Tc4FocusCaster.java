@@ -10,6 +10,7 @@ import legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagString;
 import legacyconnector.v1_7_10.net.minecraft.util.MovingObjectPosition;
 import legacyconnector.v1_7_10.net.minecraft.util.Vec3;
 import legacyconnector.v1_7_10.net.minecraft.world.World;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
@@ -60,8 +61,9 @@ import org.slf4j.LoggerFactory;
  *
  * <p>Limits (unverified): rod/cap tags are fixed greatwood/gold, so
  * {@code getFocusPotency} may differ from the Thaumaturge wand's parts; focus
- * upgrade NBT is not carried from the bridge focus stack (so upgrade-dependent
- * cooldown/cost branches read the un-upgraded values); client-side FX of the
+ * upgrade NBT is carried verbatim in the bridge focus's CUSTOM_DATA (see
+ * Foci.mapFocusStack) and handed back to the original focus stack here, but
+ * that round-trip is E2-unverified; client-side FX of the
  * original code and legacy entity rendering are E2 items.
  */
 final class Tc4FocusCaster {
@@ -182,15 +184,38 @@ final class Tc4FocusCaster {
         ResourceLocation legacyFocusId = Foci.legacyIdFor(bridgeId);
         var legacyFocusItem = legacyFocusId == null ? null
                 : BuiltInRegistries.ITEM.getOptional(legacyFocusId).orElse(null);
+        // TC4+TC6 side-by-side: TC4 lives under thaumcraft_l1710, plain
+        // thaumcraft is TC6 (Mappings.tc4Namespace), so look the wand up
+        // there first and only then under the plain namespace.
         var legacyWandItem = BuiltInRegistries.ITEM
-                .getOptional(ResourceLocation.parse("thaumcraft:wandcasting")).orElse(null);
+                .getOptional(ResourceLocation.fromNamespaceAndPath(
+                        Mappings.tc4Namespace(), "wandcasting"))
+                .or(() -> BuiltInRegistries.ITEM
+                        .getOptional(ResourceLocation.parse("thaumcraft:wandcasting")))
+                .orElse(null);
         if (legacyFocusItem == null || legacyWandItem == null) {
-            LOG.warn("TC4 focus cast: legacy focus {} or thaumcraft:wandcasting missing",
-                    legacyFocusId);
+            LOG.warn("TC4 focus cast: legacy focus {} or {}:wandcasting missing",
+                    legacyFocusId, Mappings.tc4Namespace());
             return;
         }
+        // Carry the bridge focus's legacy tag (focal-manipulator upgrades,
+        // kept verbatim in CUSTOM_DATA by Foci.mapFocusStack) into the
+        // original focus stack, so upgrade-dependent getVisCost /
+        // getActivationCooldown / effect branches read the upgraded values
+        // instead of the un-upgraded ones. LegacyConnector exposes the
+        // modern stack's CUSTOM_DATA as the legacy tag compound.
+        net.minecraft.world.item.ItemStack modernLegacyFocus =
+                new net.minecraft.world.item.ItemStack(legacyFocusItem);
+        if (wand.getItem() instanceof FocusCaster caster) {
+            net.minecraft.world.item.ItemStack bridgeFocus = caster.socketedFocus(wand);
+            var customData = bridgeFocus == null || bridgeFocus.isEmpty() ? null
+                    : bridgeFocus.get(DataComponents.CUSTOM_DATA);
+            if (customData != null) {
+                modernLegacyFocus.set(DataComponents.CUSTOM_DATA, customData);
+            }
+        }
         ItemStack legacyFocus = (ItemStack) LegacyItems.toLegacy(
-                new net.minecraft.world.item.ItemStack(legacyFocusItem), LegacyVersion.V1_7_10);
+                modernLegacyFocus, LegacyVersion.V1_7_10);
         // Keep the backing modern stack: the legacy stack is a live view of
         // it (tag in CUSTOM_DATA), and drainSwapQueue installs it into the
         // selected slot so the original deferred-swap handler can find an

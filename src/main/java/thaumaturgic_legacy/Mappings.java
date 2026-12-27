@@ -249,7 +249,10 @@ public final class Mappings {
         if (modernId != null && modernId.getPath().equals("wandcasting")
                 && (modernId.getNamespace().equals("thaumcraft") || modernId.getNamespace().equals(tc4Namespace()))) {
             ItemStack wand = wandStackFromLegacy(legacy);
-            if (!wand.isEmpty()) return wand;
+            if (!wand.isEmpty()) {
+                carryModernWandComponents(wand, modern);
+                return wand;
+            }
         }
         ItemStack focus = Foci.mapFocusStack(modern);
         if (focus != null) return focus;
@@ -442,7 +445,151 @@ public final class Mappings {
         String rodTag = tag != null && tag.hasKey("rod") ? tag.getString("rod") : "wood";
         String capTag = tag != null && tag.hasKey("cap") ? tag.getString("cap") : "iron";
         boolean sceptre = tag != null && tag.getByte("sceptre") != 0;
-        return wandStack(rodTag, capTag, sceptre, tag);
+        ItemStack wand = wandStack(rodTag, capTag, sceptre, tag);
+        if (!wand.isEmpty() && tag != null) carryLegacyWandExtras(wand, legacy, tag);
+        return wand;
+    }
+
+    /**
+     * Carries per-instance legacy wand data that rod/cap/vis conversion would
+     * otherwise drop: the socketed focus (TC4 wand NBT {@code focus} compound,
+     * read by the original {@code ItemWandCasting.getFocusItem}; converted to
+     * the bridge focus and socketed through Thaumaturge's {@code FocusCaster})
+     * and the anvil custom name (vanilla 1.7.10 {@code display.Name}).
+     * Enchantments ({@code ench} list) cannot be rebuilt here: 1.21.1
+     * enchantments live in a datapack registry this static path has no access
+     * to, so they are carried by {@link #carryModernWandComponents} when the
+     * caller has the LC-converted modern stack, and logged here otherwise.
+     * Legacy damage is not carried: the Thaumaturge wand's durability model is
+     * not the TC4 meta/damage field (TC4 wands store vis, not wear).
+     */
+    private static void carryLegacyWandExtras(ItemStack wand,
+            legacyconnector.v1_7_10.net.minecraft.item.ItemStack legacy,
+            legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound tag) {
+        try {
+            String name = legacyCustomName(tag);
+            if (name != null) {
+                wand.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME,
+                        net.minecraft.network.chat.Component.literal(name));
+            }
+            if (tag.hasKey("focus", 10)) {
+                ItemStack focus = convertSocketedFocus(tag.getCompoundTag("focus"));
+                if (focus != null && !focus.isEmpty()
+                        && wand.getItem() instanceof com.leclowndu93150.thaumaturge.api.casters.FocusCaster caster) {
+                    caster.socketFocus(wand, focus);
+                } else if (focus == null) {
+                    logOnce("wandFocusUnmapped", "Socketed legacy wand focus could not be "
+                            + "converted to a bridge focus and was dropped");
+                }
+            }
+            if (tag.hasKey("ench", 9) && tag.getTagList("ench", 10).tagCount() > 0) {
+                logOnce("wandEnchLegacyPath", "Legacy wand enchantments present; they are only "
+                        + "carried when conversion goes through the modern stack components");
+            }
+            if (legacy.getItemDamage() > 0) {
+                logOnce("wandDamageDropped:" + legacy.getItemDamage(),
+                        "Legacy wand damage {} not carried to Thaumaturge wand",
+                        legacy.getItemDamage());
+            }
+        } catch (Throwable t) {
+            logOnce("wandExtrasError", "Legacy wand extras carry failed: {}", t.toString());
+        }
+    }
+
+    /** Vanilla 1.7.10 anvil name ({@code display.Name}), or null. */
+    private static String legacyCustomName(
+            legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound tag) {
+        if (tag == null || !tag.hasKey("display", 10)) return null;
+        var display = tag.getCompoundTag("display");
+        if (display == null || !display.hasKey("Name", 8)) return null;
+        String name = display.getString("Name");
+        return name == null || name.isBlank() ? null : name;
+    }
+
+    /**
+     * Bridge focus stack for a TC4 socketed-focus ItemStack compound
+     * ({@code id} numeric short, {@code Damage}, {@code Count}, optional
+     * {@code tag}), or null when the focus item is unknown/unmapped. The
+     * focus's own custom name is carried, and its whole legacy tag compound
+     * (focal-manipulator upgrade NBT included) rides verbatim in the bridge
+     * focus's vanilla CUSTOM_DATA component, the same opaque round-trip
+     * Foci.mapFocusStack uses for loose foci; Tc4FocusCaster hands it back
+     * to the original focus code at cast time.
+     */
+    private static ItemStack convertSocketedFocus(
+            legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound focusTag) {
+        if (focusTag == null || !focusTag.hasKey("id")) return null;
+        var legacyItem = legacyconnector.v1_7_10.net.minecraft.item.Item.getItemById(
+                focusTag.getShort("id"));
+        if (legacyItem == null) return null;
+        Object name = org.kylepitcock.legacyconnector.api.LegacyAccess.invokeStatic(
+                legacyconnector.v1_7_10.cpw.mods.fml.common.registry.GameRegistry.class,
+                "findUniqueIdentifierFor", legacyItem);
+        if (name == null) return null;
+        ResourceLocation id = ResourceLocation.tryParse(
+                name.toString().toLowerCase(Locale.ROOT));
+        if (id == null) return null;
+        var item = BuiltInRegistries.ITEM.getOptional(id);
+        if (item.isEmpty() && !id.getNamespace().equals(tc4Namespace())) {
+            // TC4+TC6 side-by-side: registry name says thaumcraft, the modern
+            // item (and Foci.FOCUS_MAP key) lives under thaumcraft_l1710.
+            item = BuiltInRegistries.ITEM.getOptional(ResourceLocation.fromNamespaceAndPath(
+                    tc4Namespace(), id.getPath()));
+        }
+        if (item.isEmpty()) return null;
+        int count = focusTag.hasKey("Count")
+                ? Math.max(1, focusTag.getByte("Count")) : 1;
+        ItemStack focus = Foci.mapFocusStack(new ItemStack(item.get(), count));
+        if (focus == null) return null;
+        if (focusTag.hasKey("tag", 10)) {
+            var legacyFocusTag = focusTag.getCompoundTag("tag");
+            String focusName = legacyCustomName(legacyFocusTag);
+            if (focusName != null) {
+                focus.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME,
+                        net.minecraft.network.chat.Component.literal(focusName));
+            }
+            // Opaque upgrade-NBT round-trip (eldest 0my4akudu5h4r065k4u5z000o2g4k
+            // instruction 1): the whole legacy focus compound goes into
+            // CUSTOM_DATA verbatim, so socketed foci keep their upgrades the
+            // same way loose foci do via Foci.mapFocusStack. Legacy SNBT is
+            // parsed by the modern TagParser; a parse failure is logged once
+            // and only the CUSTOM_DATA carry is dropped, never silent.
+            try {
+                net.minecraft.nbt.CompoundTag modernTag =
+                        net.minecraft.nbt.TagParser.parseTag(String.valueOf(legacyFocusTag));
+                if (!modernTag.isEmpty()) {
+                    focus.set(net.minecraft.core.component.DataComponents.CUSTOM_DATA,
+                            net.minecraft.world.item.component.CustomData.of(modernTag));
+                }
+            } catch (Throwable t) {
+                logOnce("wandFocusCustomData", "Socketed legacy focus tag could not be "
+                        + "carried into CUSTOM_DATA ({}); upgrade NBT dropped", t.toString());
+            }
+        }
+        return focus;
+    }
+
+    /**
+     * Copies name/enchantments/damage components from the LC-converted modern
+     * legacy-wand stack onto the rebuilt Thaumaturge wand, when LC produced
+     * them. This is the only enchantment route: rebuilding 1.21.1
+     * enchantments from the legacy numeric {@code ench} list needs the
+     * datapack enchantment registry, which this conversion path cannot reach.
+     */
+    private static void carryModernWandComponents(ItemStack wand, ItemStack modern) {
+        if (wand == null || modern == null || modern.isEmpty()) return;
+        var name = modern.get(net.minecraft.core.component.DataComponents.CUSTOM_NAME);
+        if (name != null) {
+            wand.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, name);
+        }
+        var enchantments = modern.get(net.minecraft.core.component.DataComponents.ENCHANTMENTS);
+        if (enchantments != null && !enchantments.isEmpty()) {
+            wand.set(net.minecraft.core.component.DataComponents.ENCHANTMENTS, enchantments);
+        }
+        var damage = modern.get(net.minecraft.core.component.DataComponents.DAMAGE);
+        if (damage != null && damage > 0 && wand.isDamageableItem()) {
+            wand.set(net.minecraft.core.component.DataComponents.DAMAGE, damage);
+        }
     }
 
     /** Thaumaturge wand stack for TC4 rod/cap tags plus optional centivis NBT. */

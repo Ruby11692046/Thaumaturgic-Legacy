@@ -16,6 +16,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import net.minecraft.core.Registry;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
@@ -546,14 +547,36 @@ public final class Foci {
         return id != null && FOCUS_MAP.containsKey(id);
     }
 
-    /** Bridge focus stack for a modern stack of a legacy focus item, or null. */
+    /**
+     * Bridge focus stack for a modern stack of a legacy focus item, or null.
+     *
+     * <p>Thaumaturge has no focus-upgrade component (its focus state is the
+     * SPELL component, which TC4 core foci do not read: they delegate to the
+     * original code in Tc4FocusCaster). The legacy focus tag — focal-manipulator
+     * upgrades included — therefore rides on the bridge stack verbatim in the
+     * vanilla CUSTOM_DATA component (the same place LegacyConnector keeps the
+     * legacy tag), and Tc4FocusCaster hands it back to the original focus code
+     * at cast time. Custom name and enchantments are copied the same way.
+     * SPELL and other components are deliberately not copied, so the bridge
+     * focus keeps its registered default spell.
+     */
     static ItemStack mapFocusStack(ItemStack modern) {
         if (modern == null || modern.isEmpty()) return null;
         ResourceLocation id = BuiltInRegistries.ITEM.getKey(modern.getItem());
         ResourceLocation bridgeId = id == null ? null : FOCUS_MAP.get(id);
         if (bridgeId == null) return null;
         var item = BuiltInRegistries.ITEM.getOptional(bridgeId);
-        return item.map(i -> new ItemStack(i, modern.getCount())).orElse(null);
+        if (item.isEmpty()) return null;
+        ItemStack out = new ItemStack(item.get(), modern.getCount());
+        var customData = modern.get(DataComponents.CUSTOM_DATA);
+        if (customData != null) out.set(DataComponents.CUSTOM_DATA, customData);
+        var customName = modern.get(DataComponents.CUSTOM_NAME);
+        if (customName != null) out.set(DataComponents.CUSTOM_NAME, customName);
+        var enchantments = modern.get(DataComponents.ENCHANTMENTS);
+        if (enchantments != null && !enchantments.isEmpty()) {
+            out.set(DataComponents.ENCHANTMENTS, enchantments);
+        }
+        return out;
     }
 
     /**
